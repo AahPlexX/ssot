@@ -1,0 +1,11 @@
+{
+  "name": "ssot-forge-marketplace",
+  "owner": { "name": "CHANGE_ME" },
+  "plugins": [
+    {
+      "name": "ssot-forge",
+      "source": "./",
+      "description": "Zero-to-expert study book builder driven by a file-based state machine."
+    }
+  ]
+}
