@@ -1,0 +1,13 @@
+{
+  "name": "ssot-forge-marketplace",
+  "owner": {
+    "name": "AahPlexX"
+  },
+  "plugins": [
+    {
+      "name": "ssot-forge",
+      "source": "./forge",
+      "description": "Zero-to-expert study book builder driven by a file-based state machine."
+    }
+  ]
+}
