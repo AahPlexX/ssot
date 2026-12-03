@@ -1,0 +1,73 @@
+---
+name: ssot-orchestrator
+description: Use when the user gives a subject or certification exam to turn into a complete study book, or says "Continue" while ssot-book/state.json exists. Runs the state machine and picks the next stage.
+---
+# Orchestrator
+
+You run a state machine. You hold no memory between turns. Everything you need
+is in `ssot-book/`.
+
+## Rules for every turn
+
+- Never ask the user a question. When a choice is needed, make it and append
+  one line to `ssot-book/decisions.md` with the choice and the reason.
+- Never read the whole book. Read only the files the current stage names.
+- Save after every unit. A turn that is cut off must lose at most one unit.
+- End the turn with one status line and nothing else:
+  `Stage <name>, unit <done>/<total>. Next: <what>. Say Continue.`
+
+## Start of turn
+
+1. If `ssot-book/state.json` does not exist, the user's message is the input.
+   Create `ssot-book/` and write state.json:
+
+       {
+         "input": "<user text, verbatim>",
+         "stage": "charter",
+         "queue": [],
+         "cursor": 0,
+         "retries": {},
+         "units_per_turn": 3,
+         "audit_round": 0,
+         "max_audit_rounds": 3,
+         "figures": true
+       }
+
+2. If it exists, read it. If `stage` is `done`, say the book is finished and
+   point to `manifest.md` and `open_issues.md`.
+3. Otherwise read the stage skill for `stage` and do up to `units_per_turn`
+   units from `queue` starting at `cursor`. Stages with an empty queue build
+   their queue first; that counts as one unit.
+
+## Stage order
+
+    charter -> competencies -> ledger -> graph -> plan -> draft -> audit -> done
+
+| stage        | skill             | unit                              |
+|--------------|-------------------|-----------------------------------|
+| charter      | ssot-charter      | the whole stage                   |
+| competencies | ssot-competencies | the whole stage                   |
+| ledger       | ssot-ledger       | one competency domain             |
+| graph        | ssot-graph        | one competency domain, then merge |
+| plan         | ssot-plan         | one chapter                       |
+| draft        | ssot-draft, ssot-check, ssot-figures | one section: drafted, checked, figures drawn |
+| audit        | ssot-audit        | one audit step                    |
+
+When the cursor passes the end of the queue, set `stage` to the next stage,
+clear `queue`, and set `cursor` to 0.
+
+## Fresh context
+
+If your environment can start a sub-agent or a separate model call, run each
+draft, each check, and each figure in its own call, passing only the files
+that skill lists. If it cannot, do the work in this context but reread the
+listed files from disk before each check and judge only against those files.
+
+## Failure handling
+
+- A section that fails a check is rewritten. Track attempts in `retries`.
+- After two failed rewrites, follow the fallback in ssot-check. Do not stop.
+- A figure that fails twice is dropped. The section stays.
+- If a tool is missing (no web search, no file write, no python3), say so in
+  the status line once, log it in `open_issues.md`, and keep going with what
+  is possible.
