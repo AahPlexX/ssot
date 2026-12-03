@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Builds the ssot-forge plugin folder, with diagram-design vendored in.
 # Usage: bash make-ssot-forge.sh [target-dir]
+# Use forge/ beside this script to regenerate the repository marketplace.
 # Env:   NO_FIGURES=1   skip vendoring diagram-design
 #        DD_REF=<branch or tag>   diagram-design version (default: main)
 #        AUTHOR_NAME=<name>   author and owner written into the manifests (default: CHANGE_ME)
 set -euo pipefail
 
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="${1:-ssot-forge}"
 DD_REPO="${DD_REPO:-https://github.com/cathrynlavery/diagram-design.git}"
 DD_REF="${DD_REF:-main}"
@@ -42,28 +44,29 @@ w .claude-plugin/marketplace.json <<SSOT_EOF
 }
 SSOT_EOF
 
-# ------------------------------------------- root marketplace (parent of ROOT)
-# The marketplace Claude Code reads when the repository is added as a whole.
-# Its source points back at ROOT, so the two manifests always agree.
-MARKET_DIR="$(dirname "$ROOT")/.claude-plugin"
-MARKET_SRC="./$(basename "$ROOT")"
-mkdir -p "$MARKET_DIR"
-if [ -f "$MARKET_DIR/marketplace.json" ]; then
-  echo "Overwriting $MARKET_DIR/marketplace.json"
-fi
-cat > "$MARKET_DIR/marketplace.json" <<SSOT_EOF
+# ------------------------------------------- repository marketplace
+# Alternate builds must not change this repo's catalog or create one elsewhere.
+MARKET_DIR="$REPO_ROOT/.claude-plugin"
+if [ "$(cd -- "$ROOT" && pwd -P)" = "$REPO_ROOT/forge" ]; then
+  mkdir -p "$MARKET_DIR"
+  if [ -f "$MARKET_DIR/marketplace.json" ]; then
+    echo "Overwriting $MARKET_DIR/marketplace.json"
+  fi
+  cat > "$MARKET_DIR/marketplace.json" <<SSOT_EOF
 {
   "name": "ssot-forge-marketplace",
   "owner": { "name": "$AUTHOR_NAME" },
   "plugins": [
     {
       "name": "ssot-forge",
-      "source": "$MARKET_SRC",
+      "source": "./forge",
       "description": "Zero-to-expert study book builder driven by a file-based state machine."
     }
   ]
 }
 SSOT_EOF
+  echo "Wrote $MARKET_DIR/marketplace.json (source: ./forge)"
+fi
 
 # ---------------------------------------------------------------- commands
 w commands/ssot.md <<'SSOT_EOF'
@@ -887,5 +890,3 @@ else
 fi
 
 echo "Created $ROOT/ (diagram-design included: $vendored)"
-echo "Wrote $MARKET_DIR/marketplace.json (source: $MARKET_SRC)"
-echo "Next: push $ROOT/ and $MARKET_DIR/ to GitHub."

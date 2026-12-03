@@ -79,7 +79,9 @@ Figures are drawn by [diagram-design](https://github.com/cathrynlavery/diagram-d
 AUTHOR_NAME=AahPlexX bash make-ssot-forge.sh forge
 ```
 
-The script writes the whole tree, including a fresh copy of `diagram-design`, and the root `.claude-plugin/marketplace.json` whose `source` points back at the target directory. It refuses to run if the target directory already exists.
+Run the command above from the repository root. The script writes the plugin tree, including a fresh copy of `diagram-design`, and refuses to run if the target directory already exists. Without a target argument, it builds `ssot-forge/` in the current directory.
+
+Only a build of this repository's `forge/` regenerates the repository-root `.claude-plugin/marketplace.json`, with `"source": "./forge"`. A different target builds a standalone plugin with its own local manifest and leaves the repository marketplace untouched. It does not generate a marketplace beside the alternate target.
 
 | Variable | Effect |
 |----------|--------|
@@ -88,4 +90,4 @@ The script writes the whole tree, including a fresh copy of `diagram-design`, an
 | `DD_REF=<branch or tag>` | version of `diagram-design` to vendor (default `main`) |
 | `DD_REPO=<git url>` | alternate source for `diagram-design` |
 
-Vendoring needs `git` and network access. The committed tree was generated with `AUTHOR_NAME=AahPlexX`, which is why the manifests name AahPlexX rather than `CHANGE_ME`; rebuilding with that variable reproduces them byte for byte. The root marketplace is regenerated on every run, so a rebuild cannot drop it.
+Vendoring needs `git` and network access. The committed tree was generated with `AUTHOR_NAME=AahPlexX`, which is why the manifests name AahPlexX rather than `CHANGE_ME`; rebuilding `forge/` with that variable reproduces them byte for byte.
