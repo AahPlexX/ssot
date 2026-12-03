@@ -1,8 +1,6 @@
 {
   "name": "ssot-forge-marketplace",
-  "owner": {
-    "name": "AahPlexX"
-  },
+  "owner": { "name": "AahPlexX" },
   "plugins": [
     {
       "name": "ssot-forge",

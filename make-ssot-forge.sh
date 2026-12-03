@@ -3,11 +3,13 @@
 # Usage: bash make-ssot-forge.sh [target-dir]
 # Env:   NO_FIGURES=1   skip vendoring diagram-design
 #        DD_REF=<branch or tag>   diagram-design version (default: main)
+#        AUTHOR_NAME=<name>   author and owner written into the manifests (default: CHANGE_ME)
 set -euo pipefail
 
 ROOT="${1:-ssot-forge}"
 DD_REPO="${DD_REPO:-https://github.com/cathrynlavery/diagram-design.git}"
 DD_REF="${DD_REF:-main}"
+AUTHOR_NAME="${AUTHOR_NAME:-CHANGE_ME}"
 
 if [ -e "$ROOT" ]; then
   echo "Error: $ROOT already exists. Remove it or pass another name." >&2
@@ -17,23 +19,46 @@ fi
 w() { mkdir -p "$(dirname "$ROOT/$1")"; cat > "$ROOT/$1"; }
 
 # ---------------------------------------------------------------- manifests
-w .claude-plugin/plugin.json <<'SSOT_EOF'
+w .claude-plugin/plugin.json <<SSOT_EOF
 {
   "name": "ssot-forge",
   "version": "0.2.0",
   "description": "Builds a single-source-of-truth study book, with figures, for any subject or certification exam from one input, then advances on 'Continue'.",
-  "author": { "name": "CHANGE_ME" }
+  "author": { "name": "$AUTHOR_NAME" }
 }
 SSOT_EOF
 
-w .claude-plugin/marketplace.json <<'SSOT_EOF'
+w .claude-plugin/marketplace.json <<SSOT_EOF
 {
   "name": "ssot-forge-marketplace",
-  "owner": { "name": "CHANGE_ME" },
+  "owner": { "name": "$AUTHOR_NAME" },
   "plugins": [
     {
       "name": "ssot-forge",
       "source": "./",
+      "description": "Zero-to-expert study book builder driven by a file-based state machine."
+    }
+  ]
+}
+SSOT_EOF
+
+# ------------------------------------------- root marketplace (parent of ROOT)
+# The marketplace Claude Code reads when the repository is added as a whole.
+# Its source points back at ROOT, so the two manifests always agree.
+MARKET_DIR="$(dirname "$ROOT")/.claude-plugin"
+MARKET_SRC="./$(basename "$ROOT")"
+mkdir -p "$MARKET_DIR"
+if [ -f "$MARKET_DIR/marketplace.json" ]; then
+  echo "Overwriting $MARKET_DIR/marketplace.json"
+fi
+cat > "$MARKET_DIR/marketplace.json" <<SSOT_EOF
+{
+  "name": "ssot-forge-marketplace",
+  "owner": { "name": "$AUTHOR_NAME" },
+  "plugins": [
+    {
+      "name": "ssot-forge",
+      "source": "$MARKET_SRC",
       "description": "Zero-to-expert study book builder driven by a file-based state machine."
     }
   ]
@@ -862,4 +887,5 @@ else
 fi
 
 echo "Created $ROOT/ (diagram-design included: $vendored)"
-echo "Next: edit CHANGE_ME in $ROOT/.claude-plugin/*.json, then push $ROOT to GitHub."
+echo "Wrote $MARKET_DIR/marketplace.json (source: $MARKET_SRC)"
+echo "Next: push $ROOT/ and $MARKET_DIR/ to GitHub."
