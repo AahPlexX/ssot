@@ -548,6 +548,9 @@ To choose the type, read the visual-type table in
 `../diagram-design/SKILL.md` (the diagram-design skill). Pick the type whose
 "if you're showing" line matches the content. If none matches well, plan no
 figure. Do not bend content to fit a type.
+Then read the chosen type's linked reference file in
+`../diagram-design/references/` and follow its size guidance and the type's
+row in `../diagram-design/references/layout-budget.md`.
 
 At most two figures per section. Replace `figures: none` with:
 
@@ -555,7 +558,7 @@ At most two figures per section. Replace `figures: none` with:
       - id: <nnnn>-a
         shows: <one sentence: the relation, arrangement, or comparison>
         type: <type name from the diagram-design table>
-        elements: <every label that will appear, nine or fewer>
+        elements: <every label that will appear; follow the chosen type's size guidance>
         relations: <which element connects to, contains, or precedes which>
         values: <numbers to plot, each with its claim id or examples.md case; or none>
         focus: <the one or two elements the reader should look at first>
