@@ -384,6 +384,7 @@ def lint(root, entries, texts):
     styles = inside(root, 'style-bans.txt')
     bans = [line.strip() for line in styles.read_text(encoding='utf-8-sig').splitlines()
             if line.strip() and not line.lstrip().startswith('#')] if styles.is_file() else []
+    aliases = notation_aliases(root)
     for rel, text in zip(entries, texts):
         fence = None
         for number, line in enumerate(text.splitlines(), 1):
@@ -400,6 +401,9 @@ def lint(root, entries, texts):
             for phrase in bans:
                 if re.search(r'(?<!\w)' + re.escape(phrase) + r'(?!\w)', line, re.I):
                     issues.append(f'{rel}:{number}: banned phrase: {phrase}')
+            for alias, preferred in aliases.items():
+                if re.search(r'(?<!\w)' + re.escape(alias) + r'(?!\w)', line):
+                    issues.append(f'{rel}:{number}: notation: use {preferred} instead of {alias}')
             for match in LINK.finditer(line):
                 link = urlsplit(match[1] or match[2])
                 if link.scheme or link.netloc or not link.path:
@@ -413,6 +417,34 @@ def lint(root, entries, texts):
                 except ValueError as error:
                     issues.append(f'{rel}:{number}: {error}')
     return issues
+
+
+def notation_aliases(root):
+    path = inside(root, 'notation.json')
+    if not path.is_file():
+        return {}
+    registry = json.loads(path.read_text(encoding='utf-8-sig'))
+    if not isinstance(registry, dict):
+        raise ValueError('notation.json must be an object keyed by concept.')
+    aliases, canonical = {}, set()
+    for concept, fields in registry.items():
+        if not concept or not isinstance(fields, dict) or 'name' not in fields or fields.keys() - {'name', 'symbol', 'unit'}:
+            raise ValueError('notation.json concepts require a name and may specify a symbol and unit.')
+        for field in fields.values():
+            if not isinstance(field, dict) or not isinstance(field.get('preferred'), str) or not field['preferred'].strip():
+                raise ValueError(f'Invalid preferred notation for {concept}.')
+            preferred = field['preferred']
+            canonical.add(preferred)
+            alternatives = field.get('avoid', [])
+            if not isinstance(alternatives, list):
+                raise ValueError(f'Invalid notation aliases for {concept}.')
+            for alias in alternatives:
+                if not isinstance(alias, str) or not alias.strip() or ('\n' in alias) or (alias in aliases and aliases[alias] != preferred):
+                    raise ValueError(f'Invalid or conflicting notation alias for {concept}.')
+                aliases[alias] = preferred
+    if canonical & aliases.keys():
+        raise ValueError('Preferred notation cannot also be marked as an alias to avoid.')
+    return aliases
 
 
 def build(root, entries, texts, chapter=None, all_entries=None):

@@ -35,10 +35,11 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | 28, 35 | Instructions added; live validation pending | Ledger requires ranked sourcing and a primary source for high-stakes claims; the contradiction pass checks duplicate teaching against earlier commitments. No live evaluations run. |
 | 36 | Instructions added; live validation pending | `init --mock-exam` requests a certification-only original exam and separate answer key. A live full-length generation, blueprint weight checks, and a bounded per-domain queue are not verified. |
 | 31 | Partial | Tested `refresh-plan` finds volatile ledger claims and their consumers without model calls. Still needs explicitly authorized evidence refresh and selective rewrite with rollback. |
-| 26, 34 | Not started | Add explicit provider controls and a notation registry. |
+| 34 | Partial | `notation.json` supports user-defined preferred names, symbols and units. Local lint enforces literal aliases explicitly marked to avoid. Draft/check workflow integration and context-sensitive symbol checks are pending. |
+| 26 | Not started | Add explicit second-model provider controls. |
 
 Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures and compares the rebuilt plugin and root marketplace against the committed files. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
 
-As of 0.2.5: 21 local tests pass. No live book, live headless workflow, source-ingestion test, or mock exam was generated. The local fixtures cover input/state contracts, not model compliance. The latest completed checkpoint contains no export engine or per-unit rollback; neither should be reported as available.
+As of the notation checkpoint: 22 local tests pass. No live book, live headless workflow, source-ingestion test, or mock exam was generated. The local fixtures cover input/state contracts, not model compliance. The latest completed checkpoint contains no export engine or per-unit rollback; neither should be reported as available.
 
 Next: add per-unit transaction/recovery semantics and opt-in checkpoint commits (7, 10, 11). Then implement and test converter isolation before adding local exports (17–21); treat Markdown/media as untrusted, avoid external resource fetching and reject paths outside the book. Finish the remaining workflow, audit and teaching items in the table. Preserve existing workspace compatibility. Use a caller-supplied subject and explicit consent for live model tests; never substitute estimates for missing data.

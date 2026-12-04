@@ -142,6 +142,13 @@ class LocalTools(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('0002.md:3: banned phrase: forbidden phrase', result.stderr)
 
+    def test_notation_registry_lints_literal_aliases(self):
+        self.put('notation.json', '{"concept-key":{"name":{"preferred":"Term A","avoid":["Term B"]}}}')
+        self.put('sections/0002.md', '# B\n\nUse Term B.\n')
+        self.assertIn('use Term A instead of Term B', self.run_cli('lint').stderr)
+        self.put('sections/0002.md', '# B\n\nUse Term A.\n')
+        self.assertEqual(self.run_cli('lint').returncode, 0)
+
     def test_rejects_missing_section_and_escaped_link(self):
         self.put('sections/0002.md', '# B\n\n[out](../../other.md)\n')
         self.assertIn('Path leaves the book folder', self.run_cli('lint').stderr)

@@ -99,6 +99,8 @@ Certification builds include an objective map when the audit records one. Use `s
 
 `python3 ssot.py refresh-plan` lists volatile claims and the numbered sections that cite them in their briefs. It is a local review aid: it does not recheck sources or rewrite the book.
 
+Optionally add `notation.json` to the book directory. Key it by concept ID. Each concept requires a `name` and can add `symbol` and `unit`; each field is an object with a `preferred` string and an optional `avoid` array. `lint` flags explicitly listed alternatives outside fenced code. It does not infer whether an unlisted synonym, symbol, or unit is used for the same concept.
+
 `ssot-book/state.json` is editable between turns: `units_per_turn` (default 3), `max_audit_rounds` (default 3), `figures` (true or false).
 
 ## Figures
