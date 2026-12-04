@@ -129,11 +129,55 @@ def reading_aids(root, entries, texts):
             references.append(f'- [{label}](#section-{number})')
     if references:
         back.append('# Quick-reference sections\n\n' + '\n'.join(references))
+    objective_file = inside(root, 'audit/objective-map.json')
+    if objective_file.is_file():
+        blueprint = load_blueprint(objective_file)
+        sections = {SECTION.fullmatch(entry)[1] for entry in entries}
+        rows = []
+        for ident, data in sorted(blueprint['objectives'].items()):
+            ids = data.get('sections', [])
+            if not set(ids) <= sections:
+                raise ValueError(f'Objective {ident} names a section outside the manifest.')
+            links = ', '.join(f'[{number}](#section-{number})' for number in ids)
+            rows.append(f'- **{markdown_label(ident)}:** {markdown_label(data["title"])} — {links or "not mapped"}')
+        back.append('# Exam-objective map\n\n' + '\n'.join(rows))
     return front, back
 
 
 def markdown_label(text):
     return text.replace('\\', '\\\\').replace('[', '\\[').replace(']', '\\]')
+
+
+def load_blueprint(path):
+    data = json.loads(path.read_text(encoding='utf-8-sig'))
+    if not isinstance(data, dict) or not isinstance(data.get('version'), str) or not data['version'].strip():
+        raise ValueError(f'{path.name}: expected an exam version string.')
+    objectives = data.get('objectives')
+    if not isinstance(objectives, dict) or not objectives:
+        raise ValueError(f'{path.name}: expected nonempty objectives keyed by ID.')
+    for ident, row in objectives.items():
+        if (not re.fullmatch(r'[A-Za-z0-9._-]+', ident) or not isinstance(row, dict)
+                or not isinstance(row.get('title'), str) or not row['title'].strip() or '\n' in row['title']):
+            raise ValueError(f'{path.name}: invalid objective {ident!r}.')
+        ids = row.get('sections', [])
+        if (not isinstance(ids, list) or any(not isinstance(i, str) or not re.fullmatch(r'\d{4}', i) for i in ids)
+                or len(ids) != len(set(ids))):
+            raise ValueError(f'{path.name}: invalid section IDs for {ident}.')
+    return data
+
+
+def compare_blueprints(saved, current):
+    old, new = load_blueprint(saved), load_blueprint(current)
+    a, b = old['objectives'], new['objectives']
+    seen = ('title', 'domain', 'weight')
+    changed = {}
+    for ident in sorted(a.keys() & b.keys()):
+        fields = {k: {'before': a[ident].get(k), 'after': b[ident].get(k)} for k in seen if a[ident].get(k) != b[ident].get(k)}
+        if fields:
+            changed[ident] = fields
+    return dict(saved_version=old['version'], supplied_version=new['version'],
+                added=sorted(b.keys()-a.keys()), removed=sorted(a.keys()-b.keys()), changed=changed,
+                note='Compares supplied snapshots only; renumbered IDs appear as added/removed.')
 
 
 def doctor():
@@ -400,7 +444,7 @@ def build(root, entries, texts, chapter=None, all_entries=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
@@ -415,13 +459,20 @@ def main():
     parser.add_argument('--depth', choices=['quick', 'standard', 'deep'], help='With init, preferred depth.')
     parser.add_argument('--figures', choices=['on', 'off'], help='With init, set whether figures are planned.')
     parser.add_argument('--offline', action='store_true', help='With init, use supplied book sources only; Claude itself still needs access.')
+    parser.add_argument('--mock-exam', action='store_true', help='With init, request a model-generated mock exam for a certification book.')
+    parser.add_argument('--current', type=Path, help='With blueprint-diff, path to a newer blueprint JSON snapshot.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'blueprint-diff':
+            if not args.current:
+                raise ValueError('Pass --current with an official blueprint snapshot you prepared.')
+            print(json.dumps(compare_blueprints(inside(root, 'audit/objective-map.json'), args.current), indent=2))
+            return 0
         if args.command == 'init':
             print(init_book(Path.cwd().resolve(), args.subject, args.slug, region=args.region,
                             exam_version=args.exam_version, language=args.language, depth=args.depth, figures=args.figures,
-                            offline=True if args.offline else None))
+                            offline=True if args.offline else None, mock_exam=True if args.mock_exam else None))
             return 0
         if args.command == 'doctor':
             print(json.dumps(doctor(), indent=2))

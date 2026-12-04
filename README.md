@@ -95,6 +95,8 @@ python3 ssot.py build
 
 The full book includes available scope and version details from the charter, a glossary from the saved Terms list, a literal-match term index, and links to sections tagged `reference`. Missing metadata is omitted rather than guessed.
 
+Certification builds include an objective map when the audit records one. Use `ssot.py blueprint-diff --current` with the path to a newer, verified JSON snapshot to compare IDs, titles, domains and weights locally. It does not fetch the latest blueprint. `init --mock-exam` requests an original mock exam and separate answers for certification runs; that generation uses model quota and requires verified exam details.
+
 `ssot-book/state.json` is editable between turns: `units_per_turn` (default 3), `max_audit_rounds` (default 3), `figures` (true or false).
 
 ## Figures

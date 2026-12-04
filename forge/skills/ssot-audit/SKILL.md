@@ -60,4 +60,19 @@ and go on to manifest.
    Count unique competencies and unique evaluated scenarios. Count a scenario
    as passed only if the scenario report says the book was sufficient. Omit
    a metric if its counts cannot be established; never estimate it.
-6. Set `stage` to `done`.
+6. Certification only: write `audit/objective-map.json` from the verified
+   blueprint and coverage audit. Use a top-level `version` string and an
+   `objectives` object keyed by official objective IDs. Each objective has
+   `title`, `sections` (an array of four-digit strings in the final manifest),
+   and `domain` and `weight` only if officially published at that granularity.
+   Record uncovered objectives with an empty array. If the blueprint cannot
+   be verified, log that instead of drafting a guessed map.
+7. Certification only, if the saved setting `mock_exam` is true: write
+   `mock-exam.md` and a separate `mock-exam-answers.md`. Match the officially
+   documented question count and blueprint domain weights; round allocations
+   by largest remainder so the counts add up. Write original questions only,
+   never confidential or recalled exam items. Give the answer, reasoning,
+   objective ID, and supporting ledger claims for each question. If count,
+   weights, or evidence are not verified, record the limitation and do not
+   label the practice set as a full-length mock exam.
+8. Set `stage` to `done`.

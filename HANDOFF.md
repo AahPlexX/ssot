@@ -30,9 +30,11 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | 12 | Partial | `doctor` finds local executables without launching a model. Add a topic-free fixture export and an opt-in live test only with a caller-supplied subject. |
 | 14, 15 | Implemented and tested locally | Glossary uses saved Terms; index links literal term matches and defining sections. Semantic matching is not attempted. |
 | 22, 24 | Partial | Full assembly links flagged reference sections and copies approved charter sections. Still needs an extracted quick-reference appendix and structured front matter with tested metadata completeness. |
-| 17–21, 23 | Not started | Design the safe document conversion path, formula and accessibility contract, and structured objective map. Pandoc 3.1.3, pdflatex and rsvg-convert were present in the development environment; actual export is not yet implemented. |
+| 23, 32 | Partial | Objective map embedding and supplied-snapshot diff are tested using synthetic data. Audit instructions record the map. A refresh command that acquires the newer official blueprint is not built. |
+| 17–21 | Not started | Design safe document conversion, formula and accessibility contracts. Pandoc 3.1.3, pdflatex and rsvg-convert were present; actual export is not implemented. |
 | 28, 35 | Instructions added; live validation pending | Ledger requires ranked sourcing and a primary source for high-stakes claims; the contradiction pass checks duplicate teaching against earlier commitments. No live evaluations run. |
-| 26, 31, 32, 34, 36 | Not started | Add explicit provider and refresh controls and teaching audit extensions. |
+| 36 | Instructions added; live validation pending | `init --mock-exam` requests a certification-only original exam and separate answer key. A live full-length generation, blueprint weight checks, and a bounded per-domain queue are not verified. |
+| 26, 31, 34 | Not started | Add explicit provider and refresh controls and a notation registry. |
 
 Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures and compares the rebuilt plugin and root marketplace against the committed files. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
 

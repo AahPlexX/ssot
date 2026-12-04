@@ -97,6 +97,19 @@ class LocalTools(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(r'[\[A\]](#section-0001)', (self.book / 'book.md').read_text(encoding='utf-8').split('# Quick-reference sections')[1])
 
+    def test_objective_map_and_version_diff(self):
+        (self.book / 'audit').mkdir()
+        self.put('audit/objective-map.json', json.dumps({'version':'v1', 'objectives': {'A':{'title':'One','sections':['0001']}, 'C':{'title':'Three'}}}))
+        self.put('current.json', json.dumps({'version':'v2', 'objectives': {'A':{'title':'Revised'}, 'B':{'title':'Two'}}}))
+        result = self.run_cli('build')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = (self.book / 'book.md').read_text(encoding='utf-8')
+        self.assertIn('**A:** One — [0001](#section-0001)', text)
+        self.assertIn('**C:** Three — not mapped', text)
+        diff = json.loads(self.run_cli('blueprint-diff', '--current', str(self.book / 'current.json')).stdout)
+        self.assertEqual((diff['added'], diff['removed']), (['B'], ['C']))
+        self.assertEqual(diff['changed']['A']['title']['after'], 'Revised')
+
     def test_missing_asset_does_not_overwrite_book(self):
         self.put('book.md', 'Previously assembled')
         (self.book / 'figures/f.svg').unlink()
