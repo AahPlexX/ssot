@@ -68,6 +68,8 @@ Place relevant PDFs, Markdown, or text in `ssot-book/sources/` before starting a
 
 Start the book interactively first. Then, from the trusted workspace that contains `ssot-book/`, run `python3 /path/to/ssot/ssot.py run --allow-model-calls --max-batches 5` using the path to your checkout. This invokes Claude in the foreground, uses model quota, and does not bypass permissions. It stops on a reported failure, permission denial, timeout, repeated checkpoint, completion, or the requested batch limit. Do not run it concurrently with an interactive run on the same book.
 
+Headless batches record their start and outcome in `ssot-book/run-log.jsonl`. `status` shows the latest record. If a batch failed or was interrupted, review state and partial files before resuming with `--acknowledge-review`. This detects batch interruptions; it does not roll back individual writes.
+
 ### Inspect and assemble a book without Claude
 
 From a checkout of this repository, run these in Bash at the `$` prompt. If the book is in another folder, append `--book` followed by the quoted path to its `ssot-book` directory. The commands use only local files and Python 3.8+; on Windows you can replace `python3` with `py -3`.

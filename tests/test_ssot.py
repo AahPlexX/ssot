@@ -174,5 +174,14 @@ class Headless(unittest.TestCase):
         for report, message in ((self.report(), 'stalled'), (self.report(permission_denials=[{}]), 'denied')):
             with patch.object(ssot.subprocess, 'run', return_value=report) as mock:
                 with self.assertRaisesRegex(ValueError, message):
-                    ssot.run_headless(self.workspace, 3, 10)
+                    ssot.run_headless(self.workspace, 3, 10, reviewed=True)
                 self.assertEqual(mock.call_count, 1)
+
+    def test_requires_review_after_interruption(self):
+        root = self.state.parent
+        ssot.append_run_event(root, 1, 'started', {'stage': 'draft', 'cursor': 0})
+        with patch.object(ssot.subprocess, 'run') as mock:
+            with self.assertRaisesRegex(ValueError, 'acknowledge-review'):
+                ssot.run_headless(self.workspace, 3, 10)
+            mock.assert_not_called()
+        self.assertEqual(ssot.last_run_event(root)['outcome'], 'started')

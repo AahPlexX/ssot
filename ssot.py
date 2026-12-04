@@ -1,6 +1,7 @@
 """Model-free SSOT book utilities. Run with Python 3.8 or newer."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -139,6 +140,34 @@ def doctor():
                 note='No model, web search, or diagram render was invoked.')
 
 
+def append_run_event(root, batch, outcome, state):
+    path = inside(root, 'run-log.jsonl')
+    if path.exists() and not path.is_file():
+        raise ValueError('run-log.jsonl is not a regular file.')
+    record = dict(time=datetime.now(timezone.utc).isoformat(), batch=batch,
+                  outcome=outcome, stage=state['stage'], cursor=state['cursor'],
+                  audit_round=state.get('audit_round'), retries=state.get('retries'))
+    with path.open('a', encoding='utf-8') as output:
+        output.write(json.dumps(record) + '\n')
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def last_run_event(root):
+    log = inside(root, 'run-log.jsonl')
+    if not log.is_file():
+        return None
+    last = None
+    with log.open(encoding='utf-8') as stream:
+        for line in stream:
+            if line.strip():
+                try:
+                    last = json.loads(line)
+                except ValueError:
+                    last = {'outcome': 'incomplete log record'}
+    return last
+
+
 def inventory(root):
     folder = inside(root, 'sources')
     formats = {'.md', '.txt', '.pdf'}
@@ -188,7 +217,7 @@ def quality(root):
     ))
 
 
-def run_headless(workspace, max_batches, timeout, cli='claude'):
+def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False):
     """Resume an existing standard-layout book with one foreground call per batch."""
     root = inside(workspace, 'ssot-book')
     active = {'charter', 'competencies', 'ledger', 'graph', 'plan', 'draft', 'audit'}
@@ -209,24 +238,36 @@ def run_headless(workspace, max_batches, timeout, cli='claude'):
     if before['stage'] == 'done':
         print('Book already done; no model call made.')
         return 0
+    previous = last_run_event(root)
+    if previous is not None and (not isinstance(previous, dict) or previous.get('outcome') in {'started', 'review required', 'incomplete log record'}):
+        if not reviewed:
+            raise ValueError('Review the saved state and partial files before using --acknowledge-review to resume.')
+        append_run_event(root, 0, 'review acknowledged', before)
     env = dict(os.environ, SSOT_AUTO_CONTINUE='0')
     command = [cli, '--print', '--output-format', 'json', '--permission-prompts', 'none',
                '--', '/ssot-forge:continue']
     for batch in range(1, max_batches + 1):
         print(f'Headless batch {batch}/{max_batches} (stage: {before["stage"]})', flush=True)
-        result = subprocess.run(command, cwd=workspace, env=env, capture_output=True, text=True, timeout=timeout)
-        if result.returncode:
-            raise ValueError(f'Claude exited with code {result.returncode}: {result.stderr.strip()[-500:]}')
-        report = json.loads(result.stdout)
-        if not isinstance(report, dict) or report.get('type') != 'result' or report.get('subtype') != 'success' or report.get('is_error') or report.get('permission_denials'):
-            raise ValueError('Claude did not report success or a tool permission was denied. Inspect the saved book before resuming.')
-        before = load()
+        append_run_event(root, batch, 'started', before)
+        try:
+            result = subprocess.run(command, cwd=workspace, env=env, capture_output=True, text=True, timeout=timeout)
+            if result.returncode:
+                raise ValueError(f'Claude exited with code {result.returncode}: {result.stderr.strip()[-500:]}')
+            report = json.loads(result.stdout)
+            if not isinstance(report, dict) or report.get('type') != 'result' or report.get('subtype') != 'success' or report.get('is_error') or report.get('permission_denials'):
+                raise ValueError('Claude did not report success or a tool permission was denied. Inspect the saved book before resuming.')
+            after = load()
+            update = signature(after)
+            if after['stage'] != 'done' and update in seen:
+                raise ValueError('Saved progress stalled or repeated; inspect state before resuming.')
+        except (OSError, ValueError, subprocess.TimeoutExpired, KeyboardInterrupt):
+            append_run_event(root, batch, 'review required', before)
+            raise
+        before = after
+        append_run_event(root, batch, 'done' if before['stage'] == 'done' else 'advanced', before)
         if before['stage'] == 'done':
             print('Book done. Run build to assemble the final Markdown.')
             return 0
-        update = signature(before)
-        if update in seen:
-            raise ValueError('Saved progress stalled or repeated; inspect state before resuming.')
         seen.add(update)
     print('Paused at the requested batch limit. Run again to resume explicitly.')
     return 0
@@ -329,6 +370,7 @@ def main():
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
     parser.add_argument('--timeout', type=int, default=600, help='Maximum seconds per headless batch.')
     parser.add_argument('--chapters', action='store_true', help='With build, also write one Markdown file per chapter.')
+    parser.add_argument('--acknowledge-review', action='store_true', help='Resume after personally reviewing a failed headless batch.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
@@ -351,9 +393,9 @@ def main():
                 raise ValueError('Specify 1–100 batches and a positive timeout.')
             if root != (Path.cwd() / 'ssot-book').absolute():
                 raise ValueError('Run from the trusted workspace containing the standard ssot-book directory.')
-            return run_headless(Path.cwd().resolve(), args.max_batches, args.timeout)
+            return run_headless(Path.cwd().resolve(), args.max_batches, args.timeout, reviewed=args.acknowledge_review)
         if args.command == 'status':
-            print(json.dumps(status(root), indent=2))
+            print(json.dumps(dict(status(root), last_headless_event=last_run_event(root)), indent=2))
             return 0
         entries = manifest(root)
         texts = [inside(root, entry).read_text(encoding='utf-8-sig') for entry in entries]
