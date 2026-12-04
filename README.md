@@ -61,13 +61,19 @@ Press Esc to interrupt. To use manual mode from the start, launch `SSOT_AUTO_CON
 /ssot-forge:continue
 ```
 
-The agent never asks a question. Choices it makes on its own are appended to `ssot-book/decisions.md`. When `ssot-book/state.json` says `"stage": "done"`, join the sections:
+The agent never asks a question. Choices it makes on its own are appended to `ssot-book/decisions.md`.
+
+### Inspect and assemble a book without Claude
+
+From a checkout of this repository, run these in Bash at the `$` prompt. If the book is in another folder, append `--book` followed by the quoted path to its `ssot-book` directory. The commands use only local files and Python 3.8+; on Windows you can replace `python3` with `py -3`.
 
 ```bash
-cd ssot-book && cat $(grep -v '^#' manifest.md) > book.md
+python3 ssot.py status
+python3 ssot.py lint
+python3 ssot.py build
 ```
 
-Keep `book.md` inside `ssot-book/`, because the text links to its figures by relative path.
+`status` distinguishes draft files from sections in the final manifest. Use `lint` and `build` when the manifest exists. `lint` checks numbered manifest paths and supported inline Markdown links; it does not crawl external URLs or check factual accuracy. To flag custom phrases, put one literal phrase per line in `ssot-book/style-bans.txt`. `build` writes `ssot-book/book.md` with a linked contents list, keeping figure links relative to the book folder. It leaves an existing `book.md` untouched if a check fails.
 
 `ssot-book/state.json` is editable between turns: `units_per_turn` (default 3), `max_audit_rounds` (default 3), `figures` (true or false).
 

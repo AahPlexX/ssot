@@ -19,10 +19,14 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | Items | State | Next action |
 |---|---|---|
 | 2 | Partial (existing in-session hook only) | Make it opt-in; add explicit headless runner with bounded calls, interruption/progress checks, and tests against a fake runner. |
-| 1, 5, 6, 13, 25 | Not started | Build a model-free, read-only status/lint CLI and safe manifest assembly; test invalid paths and malformed input. |
+| 5, 13 | Implemented and tested | Root `ssot.py build` creates `book.md` and a linked contents list from the final manifest. |
+| 1, 16, 25, 33 | Partial | `status` reports counts, but not structured open-issue counts; `build` rewrites direct section links, not prose or arbitrary fragments; `lint` checks numbered paths and common inline links, but not all Markdown syntax or fragments; optional `style-bans.txt` is supported by lint, not yet connected to the workflow's default bans. |
+| 6 | Not started | Decide how to record chapter boundaries explicitly and build per-chapter output without guessing. |
 | 27, 29, 30 | Not started | Expose audited coverage and scenario counts without inventing missing metrics; define how local sources are inventoried and how offline runs prevent web search. |
 | 3, 4, 7–12 | Not started | Define the state schema, isolated book paths and compatibility with existing books, unit journal, configuration, logging, and checks. |
-| 14–24 | Not started | Define structured metadata and references before building the reader and converters. |
-| 26, 28, 31–36 | Not started | Add explicit provider and refresh controls, sourcing rules and teaching audit extensions. |
+| 14, 15, 17–24 | Not started | Define structured metadata and references before building the reader and converters. |
+| 26, 28, 31, 32, 34–36 | Not started | Add explicit provider and refresh controls, sourcing rules and teaching audit extensions. |
 
-Next: implement and commit the first local CLI slice. Read the existing `manifest.md`, plan, and audit contracts before deciding what to parse; never substitute estimates for missing data. Run unit tests without model calls. Record any live tests separately with their exact scope and result.
+Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
+
+Next: implement item 2's opt-in headless loop using an injectable subprocess command and test it with a fake runner. Inspect Claude Code's headless options before selecting defaults; do not execute live model calls in tests. Then implement the quality report and user-source inventory. Never substitute estimates for missing data.
