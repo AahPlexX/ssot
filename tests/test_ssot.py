@@ -93,9 +93,14 @@ class LocalTools(unittest.TestCase):
 
     def test_quick_reference_does_not_require_index(self):
         self.put('briefs/0001.md', 'form: reference\n')
+        self.put('sections/0001.md', '# [A]\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n$$x^2$$\n\nOrdinary prose.\n')
         result = self.run_cli('build')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(r'[\[A\]](#section-0001)', (self.book / 'book.md').read_text(encoding='utf-8').split('# Quick-reference sections')[1])
+        appendix = (self.book / 'book.md').read_text(encoding='utf-8').split('# Quick-reference sections')[1]
+        self.assertIn(r'[\[A\]](#section-0001)', appendix)
+        self.assertIn('| 1 | 2 |', appendix)
+        self.assertIn('$$x^2$$', appendix)
+        self.assertNotIn('Ordinary prose.', appendix)
 
     def test_objective_map_and_version_diff(self):
         (self.book / 'audit').mkdir()

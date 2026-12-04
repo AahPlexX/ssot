@@ -29,7 +29,7 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | 3, 10 | Not started | Add context-aware batch sizing and opt-in checkpoint commits. |
 | 12 | Partial | `doctor` finds local executables without launching a model. Add a topic-free fixture export and an opt-in live test only with a caller-supplied subject. |
 | 14, 15 | Implemented and tested locally | Glossary uses saved Terms; index links literal term matches and defining sections. Semantic matching is not attempted. |
-| 22, 24 | Partial | Full assembly links flagged reference sections and copies approved charter sections. Still needs an extracted quick-reference appendix and structured front matter with tested metadata completeness. |
+| 22, 24 | Partial | Full assembly copies approved charter sections and extracts complete pipe tables and display formulas from flagged reference sections, preserving links to the originals. Thresholds in unstructured prose and metadata completeness remain unverified. |
 | 23, 32 | Partial | Objective map embedding and supplied-snapshot diff are tested using synthetic data. Audit instructions record the map. A refresh command that acquires the newer official blueprint is not built. |
 | 17, 21 | Implemented in local export | `ssot.py export` writes PDF or EPUB with staged local figures; SVG figures are rasterized to PNG for export. Real conversion tests cover all three formats across the suite; check rendering and installation on Windows separately. There is no standalone PNG export command. |
 | 18 | Partial | Generates a single-file HTML export with embedded figures and local MathML; custom sidebar, search and dark mode remain. |

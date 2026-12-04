@@ -97,7 +97,7 @@ Run `python3 ssot.py figure-a11y` to check SVG title, description and accessibil
 
 `python3 ssot.py build --chapters` also creates chapter files using the chapter number in each saved brief. `python3 ssot.py estimate` reads completed briefs and projects initial drafting batches at the configured batch size; it excludes repair and audit work. `python3 ssot.py doctor` inventories local executables only; it does not test sign-in, web search, or figure rendering.
 
-The full book includes available scope and version details from the charter, a glossary from the saved Terms list, a literal-match term index, and links to sections tagged `reference`. Missing metadata is omitted rather than guessed.
+The full book includes available scope and version details from the charter, a glossary from the saved Terms list, a literal-match term index, and an appendix with links, pipe tables, and display formulas from sections tagged `reference`. Unstructured threshold statements remain in their source sections. Missing metadata is omitted rather than guessed.
 
 Certification builds include an objective map when the audit records one. Use `ssot.py blueprint-diff --current` with the path to a newer, verified JSON snapshot to compare IDs, titles, domains and weights locally. It does not fetch the latest blueprint. `init --mock-exam` requests an original mock exam and separate answers for certification runs; that generation uses model quota and requires verified exam details.
 

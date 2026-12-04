@@ -130,9 +130,35 @@ def reading_aids(root, entries, texts):
         if brief.is_file() and re.search(r'^form:[ \t]*reference[ \t]*$', brief.read_text(encoding='utf-8-sig'), re.M):
             name = re.search(r'^#{1,6}[ \t]+(.+)$', text, re.M)
             label = markdown_label(name[1] if name else number)
-            references.append(f'- [{label}](#section-{number})')
+            excerpts = []
+            # Keep complete pipe tables and display formulas together. Ignore
+            # fenced code to avoid copying syntax examples as book facts.
+            fence = None
+            for block in re.split(r'\n\s*\n', text):
+                lines = block.splitlines()
+                if not lines:
+                    continue
+                fenced = False
+                for line in lines:
+                    mark = re.match(r'^ {0,3}(`{3,}|~{3,})', line)
+                    if mark:
+                        token = mark[1]
+                        if not fence:
+                            fence = token
+                        elif token[0] == fence[0] and len(token) >= len(fence):
+                            fence = None
+                        fenced = True
+                if fenced or fence:
+                    continue
+                if (len(lines) >= 2 and all(line.strip().startswith('|') for line in lines)
+                        and re.fullmatch(r'\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*', lines[1])):
+                    excerpts.append(block)
+                elif re.fullmatch(r'\s*\$\$[\s\S]+\$\$\s*', block):
+                    excerpts.append(block)
+            references.append(f'## [{label}](#section-{number})' +
+                              ('\n\n' + '\n\n'.join(excerpts) if excerpts else ''))
     if references:
-        back.append('# Quick-reference sections\n\n' + '\n'.join(references))
+        back.append('# Quick-reference sections\n\n' + '\n\n'.join(references))
     objective_file = inside(root, 'audit/objective-map.json')
     if objective_file.is_file():
         blueprint = load_blueprint(objective_file)
