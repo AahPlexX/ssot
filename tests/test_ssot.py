@@ -76,6 +76,27 @@ class LocalTools(unittest.TestCase):
         self.assertIn('![Figure](figures/f.svg)', text)
         self.assertIn('<a id="section-0002"></a>', text)
 
+    def test_build_uses_saved_reading_aids(self):
+        self.put('charter.md', '## Scope\nIncluded scope.\n## Book rules\nInternal instructions.\n')
+        self.put('index.md', '## Terms\nFigure | 0001 | an illustration\n## Commitments\n0002 | Internal record\n')
+        self.put('briefs/0001.md', 'form: reference\n')
+        self.put('sections/0002.md', '# B\n\nA figure here.\n')
+        result = self.run_cli('build')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = (self.book / 'book.md').read_text(encoding='utf-8')
+        self.assertLess(text.index('Included scope.'), text.index('# Contents'))
+        self.assertNotIn('Internal instructions.', text)
+        self.assertNotIn('Internal record', text)
+        self.assertIn('**Figure** — an illustration', text)
+        self.assertIn('[0001](#section-0001), [0002](#section-0002)', text)
+        self.assertIn('# Quick-reference sections', text)
+
+    def test_quick_reference_does_not_require_index(self):
+        self.put('briefs/0001.md', 'form: reference\n')
+        result = self.run_cli('build')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(r'[\[A\]](#section-0001)', (self.book / 'book.md').read_text(encoding='utf-8').split('# Quick-reference sections')[1])
+
     def test_missing_asset_does_not_overwrite_book(self):
         self.put('book.md', 'Previously assembled')
         (self.book / 'figures/f.svg').unlink()

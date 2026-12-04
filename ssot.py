@@ -88,6 +88,52 @@ def chapter_groups(root, entries):
     return groups
 
 
+def reading_aids(root, entries, texts):
+    index = inside(root, 'index.md')
+    charter = inside(root, 'charter.md')
+    front, back = [], []
+    if charter.is_file():
+        blocks = re.split(r'^##\s+(.+?)\s*$', charter.read_text(encoding='utf-8-sig'), flags=re.M)
+        approved = {'Input', 'Type and version', 'Scope', 'Limits of a book', 'Source mode'}
+        front = [f'## {name}\n\n{body.strip()}' for name, body in zip(blocks[1::2], blocks[2::2])
+                 if name in approved and body.strip()]
+    terms_block = (re.search(r'^## Terms[ \t]*\n(.*?)(?=^##\s|\Z)',
+                            index.read_text(encoding='utf-8-sig'), re.M|re.S) if index.is_file() else None)
+    terms = {}
+    for line in terms_block[1].splitlines() if terms_block else []:
+        fields = [field.strip() for field in line.strip().strip('|').split('|', 2)]
+        if len(fields) == 3 and re.fullmatch(r'\d{4}', fields[1]) and fields[0] and fields[2]:
+            terms.setdefault(fields[0].casefold(), fields)
+    if terms:
+        glossary, term_index = [], []
+        for term, section, meaning in sorted(terms.values(), key=lambda row: row[0].casefold()):
+            glossary.append(f'- **{term}** — {meaning}')
+            matcher = re.compile(r'(?<!\w)' + re.escape(term) + r'(?!\w)', re.I)
+            ids = [SECTION.fullmatch(entry)[1] for entry, text in zip(entries, texts)
+                   if SECTION.fullmatch(entry)[1] == section or matcher.search(text)]
+            if ids:
+                links = ', '.join(f'[{number}](#section-{number})' for number in ids)
+                term_index.append(f'- **{term}** — {links}')
+        back.append('# Glossary\n\n' + '\n'.join(glossary))
+        if term_index:
+            back.append('# Index of terms\n\n' + '\n'.join(term_index))
+    references = []
+    for entry, text in zip(entries, texts):
+        number = SECTION.fullmatch(entry)[1]
+        brief = inside(root, f'briefs/{number}.md')
+        if brief.is_file() and re.search(r'^form:[ \t]*reference[ \t]*$', brief.read_text(encoding='utf-8-sig'), re.M):
+            name = re.search(r'^#{1,6}[ \t]+(.+)$', text, re.M)
+            label = markdown_label(name[1] if name else number)
+            references.append(f'- [{label}](#section-{number})')
+    if references:
+        back.append('# Quick-reference sections\n\n' + '\n'.join(references))
+    return front, back
+
+
+def markdown_label(text):
+    return text.replace('\\', '\\\\').replace('[', '\\[').replace(']', '\\]')
+
+
 def doctor():
     return dict(python=sys.version.split()[0], **{name: shutil.which(name) for name in ('bash', 'claude', 'pandoc', 'pdflatex')},
                 note='No model, web search, or diagram render was invoked.')
@@ -228,7 +274,7 @@ def build(root, entries, texts, chapter=None, all_entries=None):
         number = SECTION.fullmatch(rel)[1]
         heading = re.search(r'^#{1,6}\s+(.+)$', text, re.M)
         label = heading[1].strip() if heading else f'Section {number}'
-        label = label.replace('\\', '\\\\').replace('[', '\\[').replace(']', '\\]')
+        label = markdown_label(label)
         toc.append(f'- [{label}](#section-{number})')
 
         def rewrite(match):
@@ -262,11 +308,12 @@ def build(root, entries, texts, chapter=None, all_entries=None):
                 rewritten.append(line if fence else LINK.sub(rewrite, line))
         sections.append(f'<a id="section-{number}"></a>\n\n' + ''.join(rewritten).strip())
     dest = root / ('book.md' if chapter is None else f'chapter-{chapter:02d}.md')
+    front, back = reading_aids(root, entries, texts) if chapter is None else ([], [])
     temp = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=root, delete=False) as output:
             temp = Path(output.name)
-            output.write('# Contents\n\n' + '\n'.join(toc) + '\n\n' + '\n\n'.join(sections) + '\n')
+            output.write('\n\n'.join(front + ['# Contents\n\n' + '\n'.join(toc)] + sections + back) + '\n')
         temp.replace(dest)
     finally:
         if temp:

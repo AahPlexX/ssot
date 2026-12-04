@@ -25,7 +25,9 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | 30 | Not started | Define offline enforcement, including preventing web tools and MCP search in supported runners; do not call prompt-only guidance a network guarantee. |
 | 3, 4, 7, 9–11 | Not started | Define the state schema, isolated book paths and compatibility with existing books, unit journal, configuration, and logging. |
 | 12 | Partial | `doctor` finds local executables without launching a model. Add a topic-free fixture export and an opt-in live test only with a caller-supplied subject. |
-| 14, 15, 17–24 | Not started | Define structured metadata and references before building the reader and converters. |
+| 14, 15 | Implemented and tested locally | Glossary uses saved Terms; index links literal term matches and defining sections. Semantic matching is not attempted. |
+| 22, 24 | Partial | Full assembly links flagged reference sections and copies approved charter sections. Still needs an extracted quick-reference appendix and structured front matter with tested metadata completeness. |
+| 17–21, 23 | Not started | Design the safe document conversion path, formula and accessibility contract, and structured objective map. Pandoc 3.1.3, pdflatex and rsvg-convert were present in the development environment; actual export is not yet implemented. |
 | 26, 28, 31, 32, 34–36 | Not started | Add explicit provider and refresh controls, sourcing rules and teaching audit extensions. |
 
 Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
