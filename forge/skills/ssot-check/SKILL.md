@@ -73,7 +73,10 @@ All pass:
 2. Append to `index.md`:
    - under Terms, one line per new term: `term | <nnnn> | meaning in ten words`
    - under Commitments, one line per key statement: `<nnnn> | statement`
-3. Advance the cursor.
+3. If `state.json` contains `unit_transaction`, write `checks/<nnnn>.passed`
+   containing only that exact token after the checks, figures, and index
+   updates are saved. Never write a receipt for a failing or deferred section.
+4. Advance the cursor.
 
 Any fail: rewrite the section with ssot-draft, giving it the failing text and
 reasons, and check again. Count the attempt in `retries`.

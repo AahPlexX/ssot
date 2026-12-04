@@ -14,6 +14,8 @@ import unicodedata
 from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
+import ssot_recovery
+
 
 SECTION = re.compile(r"sections/(\d{4})\.md\Z")
 LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s()]+))(?:\s+\"[^\"\n]*\")?\s*\)")
@@ -346,7 +348,8 @@ def quality(root):
     ))
 
 
-def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False):
+def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False,
+                 recover_units=False, checkpoints=False):
     """Resume an existing standard-layout book with one foreground call per batch."""
     root = inside(workspace, 'ssot-book')
     active = {'charter', 'competencies', 'ledger', 'graph', 'plan', 'draft', 'audit'}
@@ -362,6 +365,11 @@ def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False):
     def signature(state):
         return json.dumps([state.get(k) for k in ('stage', 'cursor', 'queue', 'audit_round', 'retries')], sort_keys=True)
 
+    if ssot_recovery.pending(root).exists():
+        raise ValueError('Unfinished unit transaction. Stop any active runner and use recover before resuming.')
+    if checkpoints and not shutil.which('git'):
+        raise ValueError('Install Git before enabling section checkpoints.')
+    recover_units = recover_units or checkpoints
     before = load()
     seen = {signature(before)}
     if before['stage'] == 'done':
@@ -383,6 +391,8 @@ def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False):
         print(f'Headless batch {batch}/{max_batches} (stage: {before["stage"]})', flush=True)
         append_run_event(root, batch, 'started', before)
         try:
+            if recover_units:
+                token, section = ssot_recovery.begin(root, before)
             result = subprocess.run(command, cwd=workspace, env=env, capture_output=True, text=True, timeout=timeout)
             if result.returncode:
                 raise ValueError(f'Claude exited with code {result.returncode}: {result.stderr.strip()[-500:]}')
@@ -393,6 +403,8 @@ def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False):
             update = signature(after)
             if after['stage'] != 'done' and update in seen:
                 raise ValueError('Saved progress stalled or repeated; inspect state before resuming.')
+            if recover_units:
+                ssot_recovery.finish(root, before, after, token, section, checkpoints)
         except (OSError, ValueError, subprocess.TimeoutExpired, KeyboardInterrupt):
             append_run_event(root, batch, 'review required', before)
             raise
@@ -551,13 +563,16 @@ def build(root, entries, texts, chapter=None, all_entries=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan', 'export', 'figure-a11y'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan', 'export', 'figure-a11y', 'recover'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
     parser.add_argument('--timeout', type=int, default=600, help='Maximum seconds per headless batch.')
     parser.add_argument('--chapters', action='store_true', help='With build, also write one Markdown file per chapter.')
     parser.add_argument('--acknowledge-review', action='store_true', help='Resume after personally reviewing a failed headless batch.')
+    parser.add_argument('--recover-units', action='store_true', help='Protect each headless unit with a local recovery snapshot.')
+    parser.add_argument('--section-checkpoints', action='store_true', help='Protect units and commit passed sections to private local Git history.')
+    parser.add_argument('--confirm-rollback', action='store_true', help='With recover, confirm replacement of unfinished generated files.')
     parser.add_argument('--subject', help='With init, the user-supplied subject or exam.')
     parser.add_argument('--slug', help='With init, set the workspace folder name.')
     parser.add_argument('--region', help='With init, preferred regional scope.')
@@ -572,6 +587,17 @@ def main():
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'recover':
+            if not ssot_recovery.pending(root).exists():
+                print('No pending unit. Nothing changed.')
+                return 0
+            if not args.confirm_rollback:
+                raise ValueError('Stop any active runner and use recover --confirm-rollback to restore generated files.')
+            outcome = ssot_recovery.recover(root)
+            saved = json.loads(inside(root, 'state.json').read_text(encoding='utf-8-sig'))
+            append_run_event(root, 0, outcome, saved)
+            print('Finalized the saved checkpoint.' if outcome == 'finalized' else 'Restored the pre-unit state; run again to retry the unit.')
+            return 0
         if args.command == 'figure-a11y':
             issues = figure_accessibility(root)
             if issues:
@@ -617,9 +643,17 @@ def main():
                 raise ValueError('Specify 1–100 batches and a positive timeout.')
             if root != (Path.cwd() / 'ssot-book').absolute():
                 raise ValueError('Run from the trusted workspace containing the standard ssot-book directory.')
-            return run_headless(Path.cwd().resolve(), args.max_batches, args.timeout, reviewed=args.acknowledge_review)
+            return run_headless(Path.cwd().resolve(), args.max_batches, args.timeout, reviewed=args.acknowledge_review,
+                                recover_units=args.recover_units, checkpoints=args.section_checkpoints)
         if args.command == 'status':
-            print(json.dumps(dict(status(root), last_headless_event=last_run_event(root)), indent=2))
+            is_pending = ssot_recovery.pending(root).exists()
+            try:
+                summary = status(root)
+            except (OSError, ValueError):
+                if not is_pending:
+                    raise
+                summary = {'stage': None, 'note': 'Live state unreadable; recover the pending unit.'}
+            print(json.dumps(dict(summary, pending_unit=is_pending, last_headless_event=last_run_event(root)), indent=2))
             return 0
         entries = manifest(root)
         texts = [inside(root, entry).read_text(encoding='utf-8-sig') for entry in entries]

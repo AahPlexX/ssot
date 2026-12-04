@@ -24,7 +24,7 @@ w() { mkdir -p "$(dirname "$ROOT/$1")"; cat > "$ROOT/$1"; }
 w .claude-plugin/plugin.json <<SSOT_EOF
 {
   "name": "ssot-forge",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Builds a single-source-of-truth study book with figures from one subject or certification exam. Supports automatic and manual continuation.",
   "author": { "name": "$AUTHOR_NAME" }
 }
@@ -226,6 +226,13 @@ is in `ssot-book/`.
 3. Otherwise read the stage skill for `stage` and do up to `units_per_turn`
    units from `queue` starting at `cursor`. Stages with an empty queue build
    their queue first; that counts as one unit.
+
+If `state.json` has `unit_transaction`, a headless runner is protecting this
+unit. Do exactly one unit, including queue setup if needed. Keep the token
+and `units_per_turn` unchanged when saving state. Never remove the token,
+edit `.ssot-recovery/`, or run Git checkpoint commands yourself.
+If `.ssot-recovery/pending/` exists but there is no token in state, stop and
+tell the user to run the local recovery command instead of editing the book.
 
 ## User-supplied sources
 
@@ -756,7 +763,10 @@ All pass:
 2. Append to `index.md`:
    - under Terms, one line per new term: `term | <nnnn> | meaning in ten words`
    - under Commitments, one line per key statement: `<nnnn> | statement`
-3. Advance the cursor.
+3. If `state.json` contains `unit_transaction`, write `checks/<nnnn>.passed`
+   containing only that exact token after the checks, figures, and index
+   updates are saved. Never write a receipt for a failing or deferred section.
+4. Advance the cursor.
 
 Any fail: rewrite the section with ssot-draft, giving it the failing text and
 reasons, and check again. Count the attempt in `retries`.

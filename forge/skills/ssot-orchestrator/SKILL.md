@@ -41,6 +41,13 @@ is in `ssot-book/`.
    units from `queue` starting at `cursor`. Stages with an empty queue build
    their queue first; that counts as one unit.
 
+If `state.json` has `unit_transaction`, a headless runner is protecting this
+unit. Do exactly one unit, including queue setup if needed. Keep the token
+and `units_per_turn` unchanged when saving state. Never remove the token,
+edit `.ssot-recovery/`, or run Git checkpoint commands yourself.
+If `.ssot-recovery/pending/` exists but there is no token in state, stop and
+tell the user to run the local recovery command instead of editing the book.
+
 ## User-supplied sources
 
 Before researching a stage or unit, look for relevant PDFs, Markdown, and text

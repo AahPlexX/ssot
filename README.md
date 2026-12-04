@@ -76,6 +76,15 @@ Start the book interactively first. Then, from the trusted workspace that contai
 
 Headless batches record their start and outcome in `ssot-book/run-log.jsonl`. `status` shows the latest record. If a batch failed or was interrupted, review state and partial files before resuming with `--acknowledge-review`. This detects batch interruptions; it does not roll back individual writes.
 
+### Protect individual units and keep local checkpoints
+
+Update the plugin to **0.2.7 or newer** and pull the latest checkout before using these flags. Run the CLI from the book workspace, as above.
+
+- Add `--recover-units` to `run` to snapshot managed book files before each headless unit. This sets one unit per Claude call temporarily, so a protected run may make more model calls than a regular batched run. On interruption or failure, stop any active runner, then run `ssot.py recover --confirm-rollback` via Python and restart the headless run to retry at the restored cursor. `status` shows whether a unit is pending. Recovery overwrites unfinished generated state and output; it leaves supplied sources, custom settings files, and unrelated workspace files alone.
+- Add `--section-checkpoints` to `run` to enable recovery and make a local Git commit for each section the workflow reports as passed. Commits capture the managed book snapshot, not just the section text. They live in `ssot-book/.ssot-recovery/checkpoints.git`, do not touch the project index, and are never pushed by this tool. The snapshot can contain private book content. Use `git --git-dir=ssot-book/.ssot-recovery/checkpoints.git log checkpoints` to inspect history; use `git show` with the same `--git-dir` to recover individual versions separately.
+
+Recovery is for the local headless runner, not the interactive Stop hook. Use one writer only, and do not edit the book or run Claude interactively in the same workspace during a protected unit. Backups cover workflow-generated Markdown, state and artifacts under `ledger`, `graph`, `briefs`, `sections`, `checks`, `figures` and `audit`, not external tool effects or exports such as `book.pdf`.
+
 ### Inspect and assemble a book without Claude
 
 From a checkout of this repository, run these in Bash at the `$` prompt. If the book is in another folder, append `--book` followed by the quoted path to its `ssot-book` directory. The commands use only local files and Python 3.8+; on Windows you can replace `python3` with `py -3`.
