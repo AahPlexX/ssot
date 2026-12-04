@@ -1,0 +1,7 @@
+{
+  "description": "Continue an explicitly started SSOT book while its saved state advances.",
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "bash", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/auto-continue.sh"], "timeout": 5}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "bash", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/auto-continue.sh"], "timeout": 5}]}]
+  }
+}

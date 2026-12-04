@@ -13,8 +13,10 @@ is in `ssot-book/`.
   one line to `ssot-book/decisions.md` with the choice and the reason.
 - Never read the whole book. Read only the files the current stage names.
 - Save after every unit. A turn that is cut off must lose at most one unit.
-- End the turn with one status line and nothing else:
+- While a book is unfinished, end the batch with one status line and nothing else:
   `Stage <name>, unit <done>/<total>. Next: <what>. Say Continue.`
+- Once the saved stage is `done`, report completion and point to
+  `ssot-book/manifest.md` and `ssot-book/open_issues.md`; do not say Continue.
 
 ## Start of turn
 

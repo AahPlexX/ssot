@@ -1,13 +1,18 @@
 # ssot-forge
 
 Turns one input (a subject or a certification exam) into a complete study book
-written for a reader with no prior knowledge. After the first input, the only
-user message needed is `Continue`.
+written for a reader with no prior knowledge. Claude Code can continue
+automatically; manual Continue is also available.
 
 ## Use
 
-- Claude Code: install as a plugin, then `/ssot <subject or exam>` and
-  `/continue` (or just type Continue).
+- Claude Code: install as a plugin, then run `/ssot-forge:ssot <subject or exam>`.
+  With Bash and Python 3.8+ on PATH, the Stop hook continues while saved workflow
+  state advances and stops at `done`. Permission prompts still apply. It pauses
+  on stalled progress or after 100 automatic continuations in one run.
+- Press Esc in Claude Code to interrupt. To start with automation off, launch
+  `SSOT_AUTO_CONTINUE=0 claude` from Bash. To resume a paused book one batch at a
+  time, use `/ssot-forge:continue` (or just type Continue).
 - Any other agent with file access and web search: point it at `AGENTS.md`.
 
 All work is written to `./ssot-book/` in the directory where the agent runs.

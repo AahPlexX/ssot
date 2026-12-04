@@ -1,6 +1,6 @@
 {
   "name": "ssot-forge",
-  "version": "0.2.1",
-  "description": "Builds a single-source-of-truth study book, with figures, for any subject or certification exam from one input, then advances on 'Continue'.",
+  "version": "0.2.2",
+  "description": "Builds a single-source-of-truth study book with figures from one subject or certification exam. Supports automatic and manual continuation.",
   "author": { "name": "AahPlexX" }
 }

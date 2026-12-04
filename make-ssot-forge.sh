@@ -24,8 +24,8 @@ w() { mkdir -p "$(dirname "$ROOT/$1")"; cat > "$ROOT/$1"; }
 w .claude-plugin/plugin.json <<SSOT_EOF
 {
   "name": "ssot-forge",
-  "version": "0.2.1",
-  "description": "Builds a single-source-of-truth study book, with figures, for any subject or certification exam from one input, then advances on 'Continue'.",
+  "version": "0.2.2",
+  "description": "Builds a single-source-of-truth study book with figures from one subject or certification exam. Supports automatic and manual continuation.",
   "author": { "name": "$AUTHOR_NAME" }
 }
 SSOT_EOF
@@ -125,13 +125,18 @@ w README.md <<'SSOT_EOF'
 # ssot-forge
 
 Turns one input (a subject or a certification exam) into a complete study book
-written for a reader with no prior knowledge. After the first input, the only
-user message needed is `Continue`.
+written for a reader with no prior knowledge. Claude Code can continue
+automatically; manual Continue is also available.
 
 ## Use
 
-- Claude Code: install as a plugin, then `/ssot <subject or exam>` and
-  `/continue` (or just type Continue).
+- Claude Code: install as a plugin, then run `/ssot-forge:ssot <subject or exam>`.
+  With Bash and Python 3.8+ on PATH, the Stop hook continues while saved workflow
+  state advances and stops at `done`. Permission prompts still apply. It pauses
+  on stalled progress or after 100 automatic continuations in one run.
+- Press Esc in Claude Code to interrupt. To start with automation off, launch
+  `SSOT_AUTO_CONTINUE=0 claude` from Bash. To resume a paused book one batch at a
+  time, use `/ssot-forge:continue` (or just type Continue).
 - Any other agent with file access and web search: point it at `AGENTS.md`.
 
 All work is written to `./ssot-book/` in the directory where the agent runs.
@@ -193,8 +198,10 @@ is in `ssot-book/`.
   one line to `ssot-book/decisions.md` with the choice and the reason.
 - Never read the whole book. Read only the files the current stage names.
 - Save after every unit. A turn that is cut off must lose at most one unit.
-- End the turn with one status line and nothing else:
+- While a book is unfinished, end the batch with one status line and nothing else:
   `Stage <name>, unit <done>/<total>. Next: <what>. Say Continue.`
+- Once the saved stage is `done`, report completion and point to
+  `ssot-book/manifest.md` and `ssot-book/open_issues.md`; do not say Continue.
 
 ## Start of turn
 
@@ -857,6 +864,142 @@ and go on to manifest.
    sections, number of figures, figures dropped or not available, unresolved
    items, exam version and lookup date.
 5. Set `stage` to `done`.
+SSOT_EOF
+
+# ---------------------------------------------------------------- Claude Code hooks
+w hooks/hooks.json <<'SSOT_EOF'
+{
+  "description": "Continue an explicitly started SSOT book while its saved state advances.",
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "bash", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/auto-continue.sh"], "timeout": 5}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "bash", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/auto-continue.sh"], "timeout": 5}]}]
+  }
+}
+SSOT_EOF
+
+w hooks/auto-continue.sh <<'SSOT_EOF'
+#!/usr/bin/env bash
+script="$(dirname -- "$0")/auto-continue.py"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if command -v py >/dev/null 2>&1; then exec py -3 "$script"; fi
+    if command -v python >/dev/null 2>&1; then exec python "$script"; fi
+    ;;
+esac
+if command -v python3 >/dev/null 2>&1; then exec python3 "$script"; fi
+if command -v python >/dev/null 2>&1; then exec python "$script"; fi
+# No Python: leave the manual workflow available.
+exit 0
+SSOT_EOF
+
+w hooks/auto-continue.py <<'SSOT_EOF'
+"""Claude Code hooks for the SSOT book workflow. No tool permissions are changed."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+
+MAX_CONTINUATIONS = 100
+ACTIVE_STAGES = {"charter", "competencies", "ledger", "graph", "plan", "draft", "audit"}
+CONTINUE_REASON = (
+    "This SSOT book is still in progress. Continue as if the user said Continue: "
+    "reload ssot-book/state.json and the current stage instructions, do the next "
+    "batch of work, and save progress. Do not start a new book. If the run reaches "
+    "done, point the user to manifest.md and open_issues.md."
+)
+
+
+def read_json(path):
+    if path.is_symlink() or not path.is_file():
+        return None
+    with path.open("rb") as source:
+        data = source.read(1_048_577)
+    if len(data) > 1_048_576:
+        return None
+    try:
+        value = json.loads(data)
+    except (ValueError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def save_marker(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+        temp = Path(output.name)
+        try:
+            json.dump(data, output)
+            output.close()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def progress(state):
+    if state is None or state.get("stage") not in ACTIVE_STAGES:
+        return None
+    if type(state.get("cursor")) is not int or state["cursor"] < 0 or not isinstance(state.get("queue"), list):
+        return None
+    keys = ("stage", "cursor", "queue", "audit_round", "retries")
+    snapshot = json.dumps([state.get(key) for key in keys], sort_keys=True)
+    return hashlib.sha256(snapshot.encode()).hexdigest()
+
+
+def run(event):
+    if not isinstance(event, dict) or event.get("agent_id"):
+        return None
+    kind, session, cwd = (event.get(k) for k in ("hook_event_name", "session_id", "cwd"))
+    data_dir = os.environ.get("CLAUDE_PLUGIN_DATA")
+    if kind not in {"UserPromptSubmit", "Stop"} or not session or not cwd or not data_dir:
+        return None
+    marker = Path(data_dir) / "auto-continue" / (hashlib.sha256(session.encode()).hexdigest() + ".json")
+    if os.environ.get("SSOT_AUTO_CONTINUE") == "0":
+        marker.unlink(missing_ok=True)
+        return None
+    project = Path(cwd).resolve()
+    book = project / "ssot-book"
+    state_file = book / "state.json"
+
+    if kind == "UserPromptSubmit":
+        # Any other submitted prompt, including manual Continue, disarms the loop.
+        marker.unlink(missing_ok=True)
+        parts = event.get("prompt", "").split(maxsplit=1)
+        if len(parts) == 2 and parts[0] == "/ssot-forge:ssot" and not book.is_symlink():
+            save_marker(marker, {"cwd": str(project), "count": 0, "seen": [progress(read_json(state_file))]})
+        return None
+
+    run_state = read_json(marker)
+    if run_state is None:
+        return None
+    if run_state.get("cwd") != str(project) or book.is_symlink():
+        marker.unlink(missing_ok=True)
+        return None
+    state = read_json(state_file)
+    if state is not None and state.get("stage") == "done":
+        marker.unlink(missing_ok=True)
+        return None
+    current = progress(state)
+    if current is None or current in run_state["seen"] or run_state["count"] >= MAX_CONTINUATIONS:
+        marker.unlink(missing_ok=True)
+        return {"systemMessage": "SSOT auto-continue paused: no new saved progress, unreadable state, or continuation limit reached. Check ssot-book/state.json and use /ssot-forge:continue to resume manually."}
+    run_state["seen"].append(current)
+    run_state["count"] += 1
+    save_marker(marker, run_state)
+    return {"decision": "block", "reason": CONTINUE_REASON}
+
+
+if __name__ == "__main__":
+    try:
+        result = run(json.load(sys.stdin))
+        if result is not None:
+            print(json.dumps(result))
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
+        # A malformed or unavailable file must never trap the user in a hook loop.
+        pass
 SSOT_EOF
 
 # ---------------------------------------------------------------- vendor diagram-design

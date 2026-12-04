@@ -1,6 +1,6 @@
 # ssot
 
-Turns one input — a subject or a certification exam — into a complete study book written for a reader with no prior knowledge, with figures. After that first input, the only user message needed is `Continue`.
+Turns one input — a subject or a certification exam — into a study book for a reader with no prior knowledge, with figures. In Claude Code, it can continue automatically after the initial command.
 
 The plugin is in [`forge/`](forge/). That folder is the installable unit; the rest of the repository is the script that generates it.
 
@@ -50,13 +50,15 @@ claude --plugin-dir forge/
 ## Use
 
 ```
-/ssot Cisco CCNA 200-301
+/ssot-forge:ssot Introduction to fractions
 ```
 
-then, for each further batch of work:
+Run this inside Claude Code from the folder where you want the book saved. With Bash and Python 3.8+ on PATH, the plugin's Stop hook continues while saved progress advances, then stops when the workflow reaches `done`. Claude Code's normal permissions still apply. The hook pauses if there is no new saved progress or after 100 automatic continuations in one run.
+
+Press Esc to interrupt. To use manual mode from the start, launch `SSOT_AUTO_CONTINUE=0 claude` in Bash. To resume manually, run the following once per batch:
 
 ```
-/continue
+/ssot-forge:continue
 ```
 
 The agent never asks a question. Choices it makes on its own are appended to `ssot-book/decisions.md`. When `ssot-book/state.json` says `"stage": "done"`, join the sections:
