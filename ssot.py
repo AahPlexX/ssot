@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,42 @@ def status(root):
     return dict(stage=state['stage'], cursor=state.get('cursor'), section_files=len(drafts),
                 planned_sections=len(planned) if planned else None, manifest_sections=audited,
                 svg_files=figures, open_issues_file=str(issues) if issues.is_file() else None)
+
+
+def planning_estimate(root):
+    state = json.loads(inside(root, 'state.json').read_text(encoding='utf-8-sig'))
+    if state.get('stage') not in {'draft', 'audit', 'done'}:
+        raise ValueError('Planning is not complete; section and figure estimates are not yet available.')
+    briefs = [inside(root, f'briefs/{number}.md').read_text(encoding='utf-8-sig')
+              for number in sorted(numbered(root, 'briefs'))]
+    if not briefs:
+        raise ValueError('No numbered briefs found.')
+    units = state.get('units_per_turn', 3)
+    if type(units) is not int or units < 1:
+        raise ValueError('units_per_turn must be a positive integer.')
+    return dict(planned_sections=len(briefs), planned_figures=sum(len(re.findall(r'^\s*-\s+id:\s+\d{4}-[a-z]\s*$', text, re.M)) for text in briefs),
+                configured_units_per_turn=units, estimated_initial_draft_batches=(len(briefs)+units-1)//units,
+                excludes='Retries, audit, repair passes, and variable batch size.')
+
+
+def chapter_groups(root, entries):
+    groups = {}
+    for entry in entries:
+        number = SECTION.fullmatch(entry)[1]
+        brief = inside(root, f'briefs/{number}.md').read_text(encoding='utf-8-sig')
+        matches = re.findall(r'^chapter:[ \t]*([1-9][0-9]{0,5})[ \t]*$', brief, re.M)
+        if len(matches) != 1:
+            raise ValueError(f'Expected one numeric chapter in briefs/{number}.md')
+        chapter = int(matches[0])
+        if groups and chapter < next(reversed(groups)):
+            raise ValueError(f'Chapter order would disagree with the manifest at section {number}.')
+        groups.setdefault(chapter, []).append(entry)
+    return groups
+
+
+def doctor():
+    return dict(python=sys.version.split()[0], **{name: shutil.which(name) for name in ('bash', 'claude', 'pandoc', 'pdflatex')},
+                note='No model, web search, or diagram render was invoked.')
 
 
 def inventory(root):
@@ -185,7 +222,7 @@ def lint(root, entries, texts):
     return issues
 
 
-def build(root, entries, texts):
+def build(root, entries, texts, chapter=None, all_entries=None):
     toc, sections = [], []
     for rel, text in zip(entries, texts):
         number = SECTION.fullmatch(rel)[1]
@@ -203,8 +240,8 @@ def build(root, entries, texts):
             if path.parts and path.parts[0] == 'figures':
                 return match[0]
             target = inside(root, root / 'sections' / path).relative_to(root).as_posix()
-            if target in entries and not link.fragment and not link.query:
-                new = '#section-' + SECTION.fullmatch(target)[1]
+            if target in (all_entries or entries) and not link.fragment and not link.query:
+                new = ('' if target in entries else 'book.md') + '#section-' + SECTION.fullmatch(target)[1]
             else:
                 from urllib.parse import quote
                 new = link._replace(path=quote(target, safe='/')).geturl()
@@ -224,7 +261,7 @@ def build(root, entries, texts):
             else:
                 rewritten.append(line if fence else LINK.sub(rewrite, line))
         sections.append(f'<a id="section-{number}"></a>\n\n' + ''.join(rewritten).strip())
-    dest = root / 'book.md'
+    dest = root / ('book.md' if chapter is None else f'chapter-{chapter:02d}.md')
     temp = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=root, delete=False) as output:
@@ -239,14 +276,21 @@ def build(root, entries, texts):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
     parser.add_argument('--timeout', type=int, default=600, help='Maximum seconds per headless batch.')
+    parser.add_argument('--chapters', action='store_true', help='With build, also write one Markdown file per chapter.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'doctor':
+            print(json.dumps(doctor(), indent=2))
+            return 0
+        if args.command == 'estimate':
+            print(json.dumps(planning_estimate(root), indent=2))
+            return 0
         if args.command == 'sources':
             print(json.dumps(inventory(root), indent=2))
             return 0
@@ -271,7 +315,11 @@ def main():
             print('\n'.join(issues), file=sys.stderr)
             return 1
         if args.command == 'build':
+            groups = chapter_groups(root, entries) if args.chapters else {}
             print(build(root, entries, texts))
+            by_entry = dict(zip(entries, texts))
+            for chapter, group in groups.items():
+                print(build(root, group, [by_entry[entry] for entry in group], chapter, entries))
         else:
             print(f'Checked {len(entries)} sections; no issues found in the supported checks.')
     except KeyboardInterrupt:

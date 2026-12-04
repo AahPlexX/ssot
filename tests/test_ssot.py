@@ -32,8 +32,32 @@ class LocalTools(unittest.TestCase):
     def put(self, path, text):
         (self.book / path).write_text(text, encoding='utf-8')
 
-    def run_cli(self, command):
-        return subprocess.run([sys.executable, str(CLI), command, '--book', str(self.book)], capture_output=True, text=True)
+    def run_cli(self, command, *args):
+        return subprocess.run([sys.executable, str(CLI), command, '--book', str(self.book), *args], capture_output=True, text=True)
+
+    def test_chapter_output_and_estimate(self):
+        self.put('briefs/0001.md', 'chapter: 1\nfigures:\n  - id: 0001-a\n')
+        self.put('briefs/0002.md', 'chapter: 2\nfigures: none\n')
+        result = self.run_cli('build', '--chapters')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        first = (self.book / 'chapter-01.md').read_text()
+        second = (self.book / 'chapter-02.md').read_text()
+        self.assertIn('figures/f.svg', first)
+        self.assertNotIn('section-0002', first)
+        self.assertIn('[Earlier](book.md#section-0001)', second)
+        estimate = json.loads(self.run_cli('estimate').stdout)
+        self.assertEqual((estimate['planned_figures'], estimate['estimated_initial_draft_batches']), (1, 1))
+
+    def test_invalid_chapter_does_not_replace_book(self):
+        self.put('book.md', 'existing')
+        result = self.run_cli('build', '--chapters')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.book / 'book.md').read_text(), 'existing')
+
+    def test_doctor_does_not_invoke_programs(self):
+        result = self.run_cli('doctor')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('No model', json.loads(result.stdout)['note'])
 
     def test_status_does_not_write(self):
         files_before = {p: p.read_bytes() for p in self.book.rglob('*') if p.is_file()}

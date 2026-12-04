@@ -83,6 +83,8 @@ python3 ssot.py build
 
 `quality` reports saved audit coverage and scenario results, unverified ledger claims, and figures logged as dropped. Older books may not have recorded all metrics. Missing measurements are not treated as zero.
 
+`python3 ssot.py build --chapters` also creates chapter files using the chapter number in each saved brief. `python3 ssot.py estimate` reads completed briefs and projects initial drafting batches at the configured batch size; it excludes repair and audit work. `python3 ssot.py doctor` inventories local executables only; it does not test sign-in, web search, or figure rendering.
+
 `ssot-book/state.json` is editable between turns: `units_per_turn` (default 3), `max_audit_rounds` (default 3), `figures` (true or false).
 
 ## Figures

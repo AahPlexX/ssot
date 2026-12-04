@@ -19,15 +19,15 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | Items | State | Next action |
 |---|---|---|
 | 2 | Implemented; live validation pending | Version 0.2.3 makes the interactive hook opt-in. Root CLI `run` resumes an existing book with explicit consent and bounds. Fake runner tests cover successful completion, already-done no-op, stall, and permission denial. Live slash-command dispatch, Windows, and end-to-end book generation are not verified. |
-| 5, 13 | Implemented and tested | Root `ssot.py build` creates `book.md` and a linked contents list from the final manifest. |
+| 5, 6, 8, 13 | Implemented and tested locally | `build` creates `book.md` and a linked contents list; `build --chapters` also uses chapter numbers from briefs to create chapter files. `estimate` reports planned sections/figures and estimates initial draft batches only; to see it before drafting starts, pause after planning. |
 | 1, 16, 25, 33 | Partial | `status` reports counts, but not structured open-issue counts; `build` rewrites direct section links, not prose or arbitrary fragments; `lint` checks numbered paths and common inline links, but not all Markdown syntax or fragments; optional `style-bans.txt` is supported by lint, not yet connected to the workflow's default bans. |
-| 6 | Not started | Decide how to record chapter boundaries explicitly and build per-chapter output without guessing. |
 | 27, 29 | Implemented; live validation pending | Root CLI `quality` reads structured audit counts, unverified claims and dropped figures; audit skill emits metrics. `sources` inventories Markdown, text and PDFs; orchestration instructs local-first research. Tests use synthetic files; no live source ingestion verified. |
 | 30 | Not started | Define offline enforcement, including preventing web tools and MCP search in supported runners; do not call prompt-only guidance a network guarantee. |
-| 3, 4, 7–12 | Not started | Define the state schema, isolated book paths and compatibility with existing books, unit journal, configuration, logging, and checks. |
+| 3, 4, 7, 9–11 | Not started | Define the state schema, isolated book paths and compatibility with existing books, unit journal, configuration, and logging. |
+| 12 | Partial | `doctor` finds local executables without launching a model. Add a topic-free fixture export and an opt-in live test only with a caller-supplied subject. |
 | 14, 15, 17–24 | Not started | Define structured metadata and references before building the reader and converters. |
 | 26, 28, 31, 32, 34–36 | Not started | Add explicit provider and refresh controls, sourcing rules and teaching audit extensions. |
 
 Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
 
-Next: implement a stable, versioned metadata schema for chapter boundaries, scope and estimates (4, 6, 8, 9, 24). Preserve existing single-book layout compatibility. Add a transaction journal and safe recovery before adding checkpoint commits (7, 10, 11); verify with synthetic interrupted writes. Then finish the reading formats and audit/teaching backlog. Use a caller-supplied subject and explicit consent if performing a live model test. Never substitute estimates for missing data.
+Next: implement a stable, versioned metadata schema for separate book workspaces, scope and input settings (4, 9, 24). Preserve existing single-book layout compatibility. Add a transaction journal and safe recovery before adding checkpoint commits (7, 10, 11); verify with synthetic interrupted writes. Then finish the reading formats and audit/teaching backlog. Use a caller-supplied subject and explicit consent if performing a live model test. Never substitute estimates for missing data.
