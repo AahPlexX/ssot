@@ -619,6 +619,7 @@ Read only these:
 - the ledger lines named in the brief
 - `index.md`
 - `examples.md`
+- `notation.json`, if present, for the concepts used in this section
 - the last paragraph of the previous section file
 
 Write: `sections/<nnnn>.md`.
@@ -648,6 +649,14 @@ Write: `sections/<nnnn>.md`.
 
 Chapter openings: the first section of a chapter starts with a `#` heading
 for the chapter, then the section. Other sections start with `##`.
+
+For calculations, use `$...$` for inline formulas and `$$...$$` for display
+formulas. Use basic notation (for example fractions, roots, subscripts and
+superscripts), not custom macros, LaTeX environments, or raw LaTeX. Introduce
+every symbol and unit in words. If `notation.json` defines a preferred name,
+symbol, or unit for the concept, use it consistently without changing values
+or silently converting units. If conversion is needed, show it and keep the
+ledger's source precision.
 
 ## Figures
 
@@ -703,6 +712,10 @@ on it.
 
 ## 3. Contradiction
 Reads: the section, `index.md` Commitments, `examples.md`.
+Also read `notation.json` if present. Check each relevant concept's name,
+symbol, and unit against its preferred values. Do not flag the same symbol
+when it denotes a different concept and the distinction is explicitly taught.
+Fail if a unit change or conversion is unexplained.
 Fail on any statement that conflicts with an earlier commitment, and any
 example fact that differs from `examples.md`.
 Also fail if the section teaches the same idea already recorded in an earlier
@@ -809,6 +822,12 @@ For each figure entry:
 
    If python3 is not available, produce the same file by following the
    manual algorithm in the skill's `references/export.md`.
+8. Verify the exported SVG includes a top-level `<title>` and `<desc>` with
+   unique IDs, and a root `role="img"` with `aria-labelledby` referencing both.
+   Use a short title and describe the actual relationships, direction, and
+   essential values in reading order. Derive the description from the brief
+   and section, not from new facts. Keep the Markdown caption as the image's
+   alternative text for formats that use PNG.
 
 ## Check
 
@@ -822,6 +841,8 @@ figure entry, and the section. Fail on:
 - anything in the figure the section text does not also state
 - more than two accented elements
 - an SVG with no `viewBox`, or text elements positioned outside it
+- a missing title or description, unresolved accessibility IDs, or an SVG
+  description that omits a relationship or value essential to understanding
 - a caption that does not say what the reader should see
 
 If the environment can render and view images, look at the figure and also

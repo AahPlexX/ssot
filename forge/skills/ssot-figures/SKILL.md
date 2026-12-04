@@ -46,6 +46,12 @@ For each figure entry:
 
    If python3 is not available, produce the same file by following the
    manual algorithm in the skill's `references/export.md`.
+8. Verify the exported SVG includes a top-level `<title>` and `<desc>` with
+   unique IDs, and a root `role="img"` with `aria-labelledby` referencing both.
+   Use a short title and describe the actual relationships, direction, and
+   essential values in reading order. Derive the description from the brief
+   and section, not from new facts. Keep the Markdown caption as the image's
+   alternative text for formats that use PNG.
 
 ## Check
 
@@ -59,6 +65,8 @@ figure entry, and the section. Fail on:
 - anything in the figure the section text does not also state
 - more than two accented elements
 - an SVG with no `viewBox`, or text elements positioned outside it
+- a missing title or description, unresolved accessibility IDs, or an SVG
+  description that omits a relationship or value essential to understanding
 - a caption that does not say what the reader should see
 
 If the environment can render and view images, look at the figure and also

@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unicodedata
 from urllib.parse import unquote, urlsplit
+import xml.etree.ElementTree as ET
 
 
 SECTION = re.compile(r"sections/(\d{4})\.md\Z")
@@ -419,6 +420,28 @@ def lint(root, entries, texts):
     return issues
 
 
+def figure_accessibility(root):
+    namespace = '{http://www.w3.org/2000/svg}'
+    findings = []
+    for path in sorted(inside(root, 'figures').glob('*.svg')):
+        try:
+            data = inside(root, path).read_text(encoding='utf-8-sig')
+            if re.search(r'<!DOCTYPE|<!ENTITY', data, re.I):
+                raise ValueError('unsupported XML declaration')
+            svg = ET.fromstring(data)
+            nodes = [svg.find(namespace + name) for name in ('title', 'desc')]
+            ids = [node.get('id') if node is not None and ''.join(node.itertext()).strip() else None for node in nodes]
+            referenced = svg.get('aria-labelledby', '').split()
+            all_ids = [node.get('id') for node in svg.iter() if node.get('id')]
+            if (svg.tag != namespace + 'svg' or svg.get('role') != 'img' or not all(ids)
+                    or any(all_ids.count(ident) != 1 or ident not in referenced for ident in ids)
+                    or any(ident not in all_ids for ident in referenced)):
+                raise ValueError('expected a nonempty title and desc with unique IDs referenced by aria-labelledby, and role="img"')
+        except (OSError, ValueError, ET.ParseError) as error:
+            findings.append(f'{path.name}: {error}')
+    return findings
+
+
 def notation_aliases(root):
     path = inside(root, 'notation.json')
     if not path.is_file():
@@ -502,7 +525,7 @@ def build(root, entries, texts, chapter=None, all_entries=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan', 'export'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan', 'export', 'figure-a11y'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
@@ -523,6 +546,13 @@ def main():
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'figure-a11y':
+            issues = figure_accessibility(root)
+            if issues:
+                print('\n'.join(issues), file=sys.stderr)
+                return 1
+            print('No SVG accessibility metadata issues found in the supplied figures.')
+            return 0
         if args.command == 'export':
             if not args.format:
                 raise ValueError('Choose --format html, epub, or pdf.')

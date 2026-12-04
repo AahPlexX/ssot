@@ -29,6 +29,10 @@ on it.
 
 ## 3. Contradiction
 Reads: the section, `index.md` Commitments, `examples.md`.
+Also read `notation.json` if present. Check each relevant concept's name,
+symbol, and unit against its preferred values. Do not flag the same symbol
+when it denotes a different concept and the distinction is explicitly taught.
+Fail if a unit change or conversion is unexplained.
 Fail on any statement that conflicts with an earlier commitment, and any
 example fact that differs from `examples.md`.
 Also fail if the section teaches the same idea already recorded in an earlier

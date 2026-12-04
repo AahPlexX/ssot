@@ -10,6 +10,7 @@ Read only these:
 - the ledger lines named in the brief
 - `index.md`
 - `examples.md`
+- `notation.json`, if present, for the concepts used in this section
 - the last paragraph of the previous section file
 
 Write: `sections/<nnnn>.md`.
@@ -39,6 +40,14 @@ Write: `sections/<nnnn>.md`.
 
 Chapter openings: the first section of a chapter starts with a `#` heading
 for the chapter, then the section. Other sections start with `##`.
+
+For calculations, use `$...$` for inline formulas and `$$...$$` for display
+formulas. Use basic notation (for example fractions, roots, subscripts and
+superscripts), not custom macros, LaTeX environments, or raw LaTeX. Introduce
+every symbol and unit in words. If `notation.json` defines a preferred name,
+symbol, or unit for the concept, use it consistently without changing values
+or silently converting units. If conversion is needed, show it and keep the
+ledger's source precision.
 
 ## Figures
 

@@ -119,6 +119,13 @@ class LocalTools(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)['volatile_claims'], {'C-A-001': {'ledger': 'ledger/D-01.md', 'sections': ['0002']}})
 
+    def test_figure_accessibility_validates_metadata(self):
+        self.assertEqual(self.run_cli('figure-a11y').returncode, 1)
+        self.put('figures/f.svg', '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title detail"><title id="title">Figure</title><desc id="detail">One item connects to another.</desc></svg>')
+        self.assertEqual(self.run_cli('figure-a11y').returncode, 0)
+        self.put('figures/f.svg', '<!DOCTYPE svg><svg/>')
+        self.assertIn('unsupported XML declaration', self.run_cli('figure-a11y').stderr)
+
     def test_missing_asset_does_not_overwrite_book(self):
         self.put('book.md', 'Previously assembled')
         (self.book / 'figures/f.svg').unlink()

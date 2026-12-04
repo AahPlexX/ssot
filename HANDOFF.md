@@ -32,12 +32,12 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | 22, 24 | Partial | Full assembly links flagged reference sections and copies approved charter sections. Still needs an extracted quick-reference appendix and structured front matter with tested metadata completeness. |
 | 23, 32 | Partial | Objective map embedding and supplied-snapshot diff are tested using synthetic data. Audit instructions record the map. A refresh command that acquires the newer official blueprint is not built. |
 | 17, 21 | Implemented in local export | `ssot.py export` writes PDF or EPUB with staged local figures; SVG figures are rasterized to PNG for export. Real conversion tests cover all three formats across the suite; check rendering and installation on Windows separately. There is no standalone PNG export command. |
-| 18, 19 | Partial | Generates a single-file HTML export with embedded figures and local MathML; custom sidebar, search, dark mode and a workflow-wide formula convention remain. |
-| 20 | Not started | Add and verify equivalent SVG title/description metadata without editing vendored sources. |
+| 18 | Partial | Generates a single-file HTML export with embedded figures and local MathML; custom sidebar, search and dark mode remain. |
+| 19, 20 | Implemented; live validation pending | Draft skill documents formula delimiters and introductory notation; export tests exercise math. Figure skill requires accessible title/description; local `figure-a11y` checks SVG structure, but no live rendered book or assistive-technology checks were run. |
 | 28, 35 | Instructions added; live validation pending | Ledger requires ranked sourcing and a primary source for high-stakes claims; the contradiction pass checks duplicate teaching against earlier commitments. No live evaluations run. |
 | 36 | Instructions added; live validation pending | `init --mock-exam` requests a certification-only original exam and separate answer key. A live full-length generation, blueprint weight checks, and a bounded per-domain queue are not verified. |
 | 31 | Partial | Tested `refresh-plan` finds volatile ledger claims and their consumers without model calls. Still needs explicitly authorized evidence refresh and selective rewrite with rollback. |
-| 34 | Partial | `notation.json` supports user-defined preferred names, symbols and units. Local lint enforces literal aliases explicitly marked to avoid. Draft/check workflow integration and context-sensitive symbol checks are pending. |
+| 34 | Implemented; live validation pending | `notation.json` supports preferred names, symbols and units. Local lint flags explicit aliases. Draft and check skills apply preferred notation in context; no live evaluations run. |
 | 26 | Not started | Add explicit second-model provider controls. |
 
 Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures and compares the rebuilt plugin and root marketplace against the committed files. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
