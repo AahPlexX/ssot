@@ -502,7 +502,7 @@ def build(root, entries, texts, chapter=None, all_entries=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan', 'export'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
@@ -519,9 +519,16 @@ def main():
     parser.add_argument('--offline', action='store_true', help='With init, use supplied book sources only; Claude itself still needs access.')
     parser.add_argument('--mock-exam', action='store_true', help='With init, request a model-generated mock exam for a certification book.')
     parser.add_argument('--current', type=Path, help='With blueprint-diff, path to a newer blueprint JSON snapshot.')
+    parser.add_argument('--format', choices=['html', 'epub', 'pdf'], help='Output format for export.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'export':
+            if not args.format:
+                raise ValueError('Choose --format html, epub, or pdf.')
+            from ssot_export import export
+            print(export(root, args.format))
+            return 0
         if args.command == 'refresh-plan':
             print(json.dumps(refresh_plan(root), indent=2))
             return 0

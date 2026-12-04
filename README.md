@@ -91,6 +91,8 @@ python3 ssot.py build
 
 `quality` reports saved audit coverage and scenario results, unverified ledger claims, and figures logged as dropped. Older books may not have recorded all metrics. Missing measurements are not treated as zero.
 
+After `build`, run `python3 ssot.py export --format html` (or `epub` or `pdf`). Export uses Pandoc locally, converts SVG figures to embedded PNG with `rsvg-convert`, and supports a restricted subset of `$…$` and `$$…$$` math. PDF additionally needs XeLaTeX and DejaVu Serif. HTML is a standalone reading file; it does not yet have custom navigation, search, or dark mode. Export rejects remote images and is intended for book files you trust.
+
 `python3 ssot.py build --chapters` also creates chapter files using the chapter number in each saved brief. `python3 ssot.py estimate` reads completed briefs and projects initial drafting batches at the configured batch size; it excludes repair and audit work. `python3 ssot.py doctor` inventories local executables only; it does not test sign-in, web search, or figure rendering.
 
 The full book includes available scope and version details from the charter, a glossary from the saved Terms list, a literal-match term index, and links to sections tagged `reference`. Missing metadata is omitted rather than guessed.
