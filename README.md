@@ -17,11 +17,10 @@ The plugin is in [`forge/`](forge/). That folder is the installable unit; the re
 
 ## Install for Claude Code
 
-Add the marketplace once, then install the plugin from it:
+In Bash, add the marketplace and install the plugin in one command:
 
 ```bash
-claude plugin marketplace add AahPlexX/ssot
-claude plugin install ssot-forge@ssot-forge-marketplace
+claude plugin install ssot-forge --marketplace AahPlexX/ssot
 ```
 
 The marketplace lives in `.claude-plugin/marketplace.json` at the repository root and lists the plugin with `"source": "./forge"`. `claude plugin install` takes the entry name from that file, followed by `@` and the marketplace name, as described in the [plugin marketplace docs](https://docs.claude.com/en/docs/claude-code/plugin-marketplaces).
@@ -50,12 +49,12 @@ claude --plugin-dir forge/
 ## Use
 
 ```
-/ssot-forge:ssot Introduction to fractions
+/ssot-forge:ssot <your subject or exam>
 ```
 
-Run this inside Claude Code from the folder where you want the book saved. With Bash and Python 3.8+ on PATH, the plugin's Stop hook continues while saved progress advances, then stops when the workflow reaches `done`. Claude Code's normal permissions still apply. The hook pauses if there is no new saved progress or after 100 automatic continuations in one run.
+Run this inside Claude Code from the folder where you want the book saved, replacing the placeholder with your own input. Manual mode is the default. With Bash and Python 3.8+ on PATH, launch `SSOT_AUTO_CONTINUE=1 claude` to opt in to the Stop hook and its additional model calls. The hook stops at `done`, when saved progress stalls, or after 100 automatic continuations. Normal permissions still apply. The limit is not a token budget.
 
-Press Esc to interrupt. To use manual mode from the start, launch `SSOT_AUTO_CONTINUE=0 claude` in Bash. To resume manually, run the following once per batch:
+Press Esc to interrupt. To resume manually, run the following once per batch:
 
 ```
 /ssot-forge:continue
@@ -63,17 +62,26 @@ Press Esc to interrupt. To use manual mode from the start, launch `SSOT_AUTO_CON
 
 The agent never asks a question. Choices it makes on its own are appended to `ssot-book/decisions.md`.
 
+Place relevant PDFs, Markdown, or text in `ssot-book/sources/` before starting a run. The workflow reads relevant supplied sources before researching a stage and prefers them when they are authoritative and applicable. Use `python3 ssot.py sources` to inventory these files locally; this does not upload them or invoke Claude. The workflow is not offline merely because local sources exist.
+
+### Opt in to headless continuation
+
+Start the book interactively first. Then, from the trusted workspace that contains `ssot-book/`, run `python3 /path/to/ssot/ssot.py run --allow-model-calls --max-batches 5` using the path to your checkout. This invokes Claude in the foreground, uses model quota, and does not bypass permissions. It stops on a reported failure, permission denial, timeout, repeated checkpoint, completion, or the requested batch limit. Do not run it concurrently with an interactive run on the same book.
+
 ### Inspect and assemble a book without Claude
 
 From a checkout of this repository, run these in Bash at the `$` prompt. If the book is in another folder, append `--book` followed by the quoted path to its `ssot-book` directory. The commands use only local files and Python 3.8+; on Windows you can replace `python3` with `py -3`.
 
 ```bash
 python3 ssot.py status
+python3 ssot.py quality
 python3 ssot.py lint
 python3 ssot.py build
 ```
 
 `status` distinguishes draft files from sections in the final manifest. Use `lint` and `build` when the manifest exists. `lint` checks numbered manifest paths and supported inline Markdown links; it does not crawl external URLs or check factual accuracy. To flag custom phrases, put one literal phrase per line in `ssot-book/style-bans.txt`. `build` writes `ssot-book/book.md` with a linked contents list, keeping figure links relative to the book folder. It leaves an existing `book.md` untouched if a check fails.
+
+`quality` reports saved audit coverage and scenario results, unverified ledger claims, and figures logged as dropped. Older books may not have recorded all metrics. Missing measurements are not treated as zero.
 
 `ssot-book/state.json` is editable between turns: `units_per_turn` (default 3), `max_audit_rounds` (default 3), `figures` (true or false).
 

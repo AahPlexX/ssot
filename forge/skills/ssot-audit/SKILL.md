@@ -52,4 +52,12 @@ and go on to manifest.
 4. Write the final summary at the top of `open_issues.md`: number of
    sections, number of figures, figures dropped or not available, unresolved
    items, exam version and lookup date.
-5. Set `stage` to `done`.
+5. Write `audit/metrics.json` using the final audit records only:
+
+       {"coverage":{"covered":<integer>,"total":<integer>},
+        "scenarios":{"passed":<integer>,"total":<integer>}}
+
+   Count unique competencies and unique evaluated scenarios. Count a scenario
+   as passed only if the scenario report says the book was sufficient. Omit
+   a metric if its counts cannot be established; never estimate it.
+6. Set `stage` to `done`.

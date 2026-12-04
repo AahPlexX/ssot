@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 from urllib.parse import unquote, urlsplit
@@ -52,6 +54,99 @@ def status(root):
     return dict(stage=state['stage'], cursor=state.get('cursor'), section_files=len(drafts),
                 planned_sections=len(planned) if planned else None, manifest_sections=audited,
                 svg_files=figures, open_issues_file=str(issues) if issues.is_file() else None)
+
+
+def inventory(root):
+    folder = inside(root, 'sources')
+    formats = {'.md', '.txt', '.pdf'}
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob('*')
+                  if not p.is_symlink() and p.is_file() and p.suffix.lower() in formats
+                  and inside(folder, p) == p)
+
+
+def quality(root):
+    """Report only measurements present in the saved audit and ledger."""
+    metrics_path = inside(root, 'audit/metrics.json')
+    metrics = json.loads(metrics_path.read_text(encoding='utf-8-sig')) if metrics_path.is_file() else {}
+    if not isinstance(metrics, dict):
+        raise ValueError('Invalid audit metrics.')
+
+    def fraction(key, numerator):
+        row = metrics.get(key)
+        if row is None:
+            return 'not recorded'
+        if not isinstance(row, dict):
+            raise ValueError(f'Invalid audit metric: {key}')
+        a, b = row.get(numerator), row.get('total')
+        if type(a) is not int or type(b) is not int or not 0 <= a <= b:
+            raise ValueError(f'Invalid audit counts: {key}')
+        return f'{a}/{b} ({a/b:.0%})' if b else 'none evaluated'
+
+    unverified = set()
+    ledger = list(inside(root, 'ledger').glob('D-*.md'))
+    for file in ledger:
+        for line in inside(root, file).read_text(encoding='utf-8-sig').splitlines():
+            row = re.match(r'^\s*(C-[\w-]+)\s*\|.*\|\s*status:\s*unverified\s*$', line)
+            if row:
+                unverified.add(row[1])
+    issues = inside(root, 'open_issues.md')
+    dropped = set()
+    if issues.is_file():
+        for line in issues.read_text(encoding='utf-8-sig').splitlines():
+            found = re.match(r'^\s*(?:[-*]\s+)?figure dropped:\s*([^,\s]+)', line, re.I)
+            if found:
+                dropped.add(found[1])
+    return '\n'.join((
+        f'Competencies covered: {fraction("coverage", "covered")}',
+        f'Practice scenarios passed: {fraction("scenarios", "passed")}',
+        f'Claims marked unverified in the ledger: {len(unverified) if ledger else "not recorded"}',
+        f'Figures logged as dropped: {len(dropped) if issues.is_file() else "not recorded"}',
+        'These are saved audit results, not independent verification.',
+    ))
+
+
+def run_headless(workspace, max_batches, timeout, cli='claude'):
+    """Resume an existing standard-layout book with one foreground call per batch."""
+    root = inside(workspace, 'ssot-book')
+    active = {'charter', 'competencies', 'ledger', 'graph', 'plan', 'draft', 'audit'}
+
+    def load():
+        state = json.loads(inside(root, 'state.json').read_text(encoding='utf-8-sig'))
+        if not isinstance(state, dict) or state.get('stage') not in active | {'done'}:
+            raise ValueError('Cannot resume: missing or invalid stage.')
+        if not isinstance(state.get('queue'), list) or type(state.get('cursor')) is not int or state['cursor'] < 0:
+            raise ValueError('Cannot resume: missing or invalid queue/cursor.')
+        return state
+
+    def signature(state):
+        return json.dumps([state.get(k) for k in ('stage', 'cursor', 'queue', 'audit_round', 'retries')], sort_keys=True)
+
+    before = load()
+    seen = {signature(before)}
+    if before['stage'] == 'done':
+        print('Book already done; no model call made.')
+        return 0
+    env = dict(os.environ, SSOT_AUTO_CONTINUE='0')
+    command = [cli, '--print', '--output-format', 'json', '--permission-prompts', 'none',
+               '--', '/ssot-forge:continue']
+    for batch in range(1, max_batches + 1):
+        print(f'Headless batch {batch}/{max_batches} (stage: {before["stage"]})', flush=True)
+        result = subprocess.run(command, cwd=workspace, env=env, capture_output=True, text=True, timeout=timeout)
+        if result.returncode:
+            raise ValueError(f'Claude exited with code {result.returncode}: {result.stderr.strip()[-500:]}')
+        report = json.loads(result.stdout)
+        if not isinstance(report, dict) or report.get('type') != 'result' or report.get('subtype') != 'success' or report.get('is_error') or report.get('permission_denials'):
+            raise ValueError('Claude did not report success or a tool permission was denied. Inspect the saved book before resuming.')
+        before = load()
+        if before['stage'] == 'done':
+            print('Book done. Run build to assemble the final Markdown.')
+            return 0
+        update = signature(before)
+        if update in seen:
+            raise ValueError('Saved progress stalled or repeated; inspect state before resuming.')
+        seen.add(update)
+    print('Paused at the requested batch limit. Run again to resume explicitly.')
+    return 0
 
 
 def lint(root, entries, texts):
@@ -144,11 +239,28 @@ def build(root, entries, texts):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
+    parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
+    parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
+    parser.add_argument('--timeout', type=int, default=600, help='Maximum seconds per headless batch.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'sources':
+            print(json.dumps(inventory(root), indent=2))
+            return 0
+        if args.command == 'quality':
+            print(quality(root))
+            return 0
+        if args.command == 'run':
+            if not args.allow_model_calls:
+                raise ValueError('run calls Claude. Pass --allow-model-calls only in a workspace you trust.')
+            if not 1 <= args.max_batches <= 100 or args.timeout < 1:
+                raise ValueError('Specify 1–100 batches and a positive timeout.')
+            if root != (Path.cwd() / 'ssot-book').absolute():
+                raise ValueError('Run from the trusted workspace containing the standard ssot-book directory.')
+            return run_headless(Path.cwd().resolve(), args.max_batches, args.timeout)
         if args.command == 'status':
             print(json.dumps(status(root), indent=2))
             return 0
@@ -162,7 +274,10 @@ def main():
             print(build(root, entries, texts))
         else:
             print(f'Checked {len(entries)} sections; no issues found in the supported checks.')
-    except (OSError, ValueError) as error:
+    except KeyboardInterrupt:
+        print('Interrupted; inspect the saved checkpoint before resuming.', file=sys.stderr)
+        return 130
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         print(f'ssot: {error}', file=sys.stderr)
         return 1
     return 0

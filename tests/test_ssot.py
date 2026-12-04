@@ -1,11 +1,17 @@
+import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 CLI = Path(__file__).resolve().parents[1] / 'ssot.py'
+spec = importlib.util.spec_from_file_location('ssot', CLI)
+ssot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ssot)
 
 
 class LocalTools(unittest.TestCase):
@@ -31,7 +37,6 @@ class LocalTools(unittest.TestCase):
 
     def test_status_does_not_write(self):
         files_before = {p: p.read_bytes() for p in self.book.rglob('*') if p.is_file()}
-        import json
         result = self.run_cli('status')
         self.assertEqual(result.returncode, 0, result.stderr)
         state = json.loads(result.stdout)
@@ -75,3 +80,54 @@ class LocalTools(unittest.TestCase):
         self.assertIn('Path leaves the book folder', self.run_cli('lint').stderr)
         (self.book / 'sections/0002.md').unlink()
         self.assertNotEqual(self.run_cli('build').returncode, 0)
+
+    def test_inventory_and_quality_are_local(self):
+        (self.book / 'sources').mkdir()
+        (self.book / 'audit').mkdir()
+        self.put('sources/input.pdf', 'fixture; inventory does not read it')
+        self.put('sources/input.exe', '')
+        self.put('audit/metrics.json', '{"coverage":{"covered":2,"total":3}}')
+        self.put('open_issues.md', '- figure dropped: 0001-a, export failed\n')
+        self.assertEqual(json.loads(self.run_cli('sources').stdout), ['input.pdf'])
+        text = self.run_cli('quality').stdout
+        self.assertIn('Competencies covered: 2/3 (67%)', text)
+        self.assertIn('Practice scenarios passed: not recorded', text)
+        self.assertIn('Figures logged as dropped: 1', text)
+
+    def test_headless_requires_opt_in(self):
+        self.assertIn('Pass --allow-model-calls', self.run_cli('run').stderr)
+
+
+class Headless(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.workspace = Path(work.name)
+        self.state = self.workspace / 'ssot-book' / 'state.json'
+        self.state.parent.mkdir()
+        self.save('draft', 0)
+
+    def save(self, stage, cursor):
+        self.state.write_text(json.dumps(dict(stage=stage, cursor=cursor, queue=[1, 2])), encoding='utf-8')
+
+    def report(self, **kwargs):
+        return subprocess.CompletedProcess([], 0, json.dumps(dict(type='result', subtype='success', **kwargs)), '')
+
+    def test_stops_at_done(self):
+        def runner(command, **options):
+            self.assertEqual(command[-1], '/ssot-forge:continue')
+            self.assertEqual(options['env']['SSOT_AUTO_CONTINUE'], '0')
+            self.save('done', 0)
+            return self.report()
+        with patch.object(ssot.subprocess, 'run', side_effect=runner) as mock:
+            self.assertEqual(ssot.run_headless(self.workspace, 3, 10), 0)
+            self.assertEqual(mock.call_count, 1)
+            self.assertEqual(ssot.run_headless(self.workspace, 3, 10), 0)
+            self.assertEqual(mock.call_count, 1)
+
+    def test_stops_on_unchanged_state_and_denial(self):
+        for report, message in ((self.report(), 'stalled'), (self.report(permission_denials=[{}]), 'denied')):
+            with patch.object(ssot.subprocess, 'run', return_value=report) as mock:
+                with self.assertRaisesRegex(ValueError, message):
+                    ssot.run_headless(self.workspace, 3, 10)
+                self.assertEqual(mock.call_count, 1)

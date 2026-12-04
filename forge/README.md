@@ -7,11 +7,12 @@ automatically; manual Continue is also available.
 ## Use
 
 - Claude Code: install as a plugin, then run `/ssot-forge:ssot <subject or exam>`.
-  With Bash and Python 3.8+ on PATH, the Stop hook continues while saved workflow
+  To opt in, launch `SSOT_AUTO_CONTINUE=1 claude` with Bash and Python 3.8+ on
+  PATH. The Stop hook makes additional model calls while saved workflow
   state advances and stops at `done`. Permission prompts still apply. It pauses
   on stalled progress or after 100 automatic continuations in one run.
-- Press Esc in Claude Code to interrupt. To start with automation off, launch
-  `SSOT_AUTO_CONTINUE=0 claude` from Bash. To resume a paused book one batch at a
+- Press Esc in Claude Code to interrupt. Automation is off by default.
+  To resume a paused book one batch at a
   time, use `/ssot-forge:continue` (or just type Continue).
 - Any other agent with file access and web search: point it at `AGENTS.md`.
 

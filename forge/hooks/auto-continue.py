@@ -62,7 +62,7 @@ def run(event):
     if kind not in {"UserPromptSubmit", "Stop"} or not session or not cwd or not data_dir:
         return None
     marker = Path(data_dir) / "auto-continue" / (hashlib.sha256(session.encode()).hexdigest() + ".json")
-    if os.environ.get("SSOT_AUTO_CONTINUE") == "0":
+    if os.environ.get("SSOT_AUTO_CONTINUE") != "1":
         marker.unlink(missing_ok=True)
         return None
     project = Path(cwd).resolve()
