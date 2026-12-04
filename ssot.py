@@ -56,7 +56,10 @@ def status(root):
     issues = inside(root, 'open_issues.md')
     return dict(stage=state['stage'], cursor=state.get('cursor'), section_files=len(drafts),
                 planned_sections=len(planned) if planned else None, manifest_sections=audited,
-                svg_files=figures, open_issues_file=str(issues) if issues.is_file() else None)
+                svg_files=figures, open_issues_file=str(issues) if issues.is_file() else None,
+                open_issue_list_entries=sum(bool(re.match(r'^\s*(?:[-*+] |\d+\. )\S', line))
+                                            for line in issues.read_text(encoding='utf-8-sig').splitlines())
+                if issues.is_file() else None)
 
 
 def planning_estimate(root):
@@ -178,6 +181,29 @@ def compare_blueprints(saved, current):
     return dict(saved_version=old['version'], supplied_version=new['version'],
                 added=sorted(b.keys()-a.keys()), removed=sorted(a.keys()-b.keys()), changed=changed,
                 note='Compares supplied snapshots only; renumbered IDs appear as added/removed.')
+
+
+def refresh_plan(root):
+    """Identify volatile claim IDs and their consumers; do not research or write."""
+    entries = manifest(root)
+    volatile = {}
+    for file in sorted(inside(root, 'ledger').glob('D-*.md')):
+        for line in inside(root, file).read_text(encoding='utf-8-sig').splitlines():
+            fields = [part.strip() for part in line.split('|')]
+            if len(fields) >= 3 and re.fullmatch(r'C-[\w-]+', fields[0]) and 'vol: volatile' in fields[2:]:
+                if fields[0] in volatile:
+                    raise ValueError(f'Duplicate volatile claim ID: {fields[0]}')
+                volatile[fields[0]] = {'ledger': file.relative_to(root).as_posix(), 'sections': []}
+    for entry in entries:
+        number = SECTION.fullmatch(entry)[1]
+        brief = inside(root, f'briefs/{number}.md').read_text(encoding='utf-8-sig')
+        claims = set(re.findall(r'(?m)^claims:[ \t]*([^\n]*)', brief))
+        if len(claims) != 1:
+            raise ValueError(f'Expected one claims field in briefs/{number}.md.')
+        for ident in sorted(set(re.findall(r'(?<!\w)C-[\w-]+', claims.pop())) & volatile.keys()):
+            volatile[ident]['sections'].append(number)
+    return {'volatile_claims': volatile,
+            'note': 'Review the listed claims against sources. No claims were checked or sections rewritten.'}
 
 
 def doctor():
@@ -444,7 +470,7 @@ def build(root, entries, texts, chapter=None, all_entries=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init', 'blueprint-diff', 'refresh-plan'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
@@ -464,6 +490,9 @@ def main():
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'refresh-plan':
+            print(json.dumps(refresh_plan(root), indent=2))
+            return 0
         if args.command == 'blueprint-diff':
             if not args.current:
                 raise ValueError('Pass --current with an official blueprint snapshot you prepared.')

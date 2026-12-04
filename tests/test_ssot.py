@@ -110,6 +110,15 @@ class LocalTools(unittest.TestCase):
         self.assertEqual((diff['added'], diff['removed']), (['B'], ['C']))
         self.assertEqual(diff['changed']['A']['title']['after'], 'Revised')
 
+    def test_refresh_plan_lists_only_volatile_consumers(self):
+        (self.book / 'ledger').mkdir()
+        self.put('ledger/D-01.md', 'C-A-001 | x | vol: volatile | status: ok\nC-A-002 | y | vol: stable | status: ok\n')
+        self.put('briefs/0001.md', 'claims: C-A-002\n')
+        self.put('briefs/0002.md', 'claims: C-A-001, C-A-001\n')
+        result = self.run_cli('refresh-plan')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['volatile_claims'], {'C-A-001': {'ledger': 'ledger/D-01.md', 'sections': ['0002']}})
+
     def test_missing_asset_does_not_overwrite_book(self):
         self.put('book.md', 'Previously assembled')
         (self.book / 'figures/f.svg').unlink()
