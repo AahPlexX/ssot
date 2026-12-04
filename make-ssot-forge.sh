@@ -24,7 +24,7 @@ w() { mkdir -p "$(dirname "$ROOT/$1")"; cat > "$ROOT/$1"; }
 w .claude-plugin/plugin.json <<SSOT_EOF
 {
   "name": "ssot-forge",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Builds a single-source-of-truth study book with figures from one subject or certification exam. Supports automatic and manual continuation.",
   "author": { "name": "$AUTHOR_NAME" }
 }
