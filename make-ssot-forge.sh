@@ -312,8 +312,14 @@ Writes: `charter.md`, `decisions.md`, `open_issues.md` (empty), `index.md`
        profile: default
 
    Leave an existing file untouched.
-7. Write `charter.md` with the sections below. Copy the Book rules block
-   exactly.
+7. If `state.json` has a `settings` object, use its region, exam_version,
+   language, and depth preferences. Verify the requested exam version rather
+   than silently substituting the latest. Record unresolved settings as open
+   issues. Use the requested language for reader-facing material; quick depth
+   narrows coverage to essentials, and deep depth includes more edge cases.
+   Neither setting relaxes claim verification.
+8. Write `charter.md` with the sections below. Copy the Book rules block
+   exactly. Include the applied settings and research date in Scope.
 
 ## charter.md layout
 

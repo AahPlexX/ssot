@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from urllib.parse import unquote, urlsplit
 
 
@@ -138,6 +139,37 @@ def markdown_label(text):
 def doctor():
     return dict(python=sys.version.split()[0], **{name: shutil.which(name) for name in ('bash', 'claude', 'pandoc', 'pdflatex')},
                 note='No model, web search, or diagram render was invoked.')
+
+
+def init_book(parent, subject, slug=None, **settings):
+    """Create a new isolated workspace; never modify an existing book."""
+    if not subject or not subject.strip():
+        raise ValueError('Enter your own subject or exam with --subject.')
+    if slug is None:
+        ascii_text = unicodedata.normalize('NFKD', subject).encode('ascii', 'ignore').decode()
+        slug = re.sub(r'[^a-z0-9]+', '-', ascii_text.lower()).strip('-')[:48].rstrip('-') or 'book'
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,47}', slug) or re.fullmatch(r'con|prn|aux|nul|com[1-9]|lpt[1-9]', slug):
+        raise ValueError('Use a book name of 1–48 lowercase letters, digits or hyphens (not a reserved name).')
+    shelf = inside(parent, 'ssot-book')
+    shelf.mkdir(exist_ok=True)
+    count = 1
+    while True:
+        workspace = shelf / (slug if count == 1 else f'{slug}-{count}')
+        try:
+            workspace.mkdir()
+            break
+        except FileExistsError:
+            count += 1
+    book = workspace / 'ssot-book'
+    (book / 'sources').mkdir(parents=True)
+    figures = settings.pop('figures', None)
+    state = dict(input=subject, stage='charter', queue=[], cursor=0, retries={},
+                 units_per_turn=3, audit_round=0, max_audit_rounds=3,
+                 figures=figures != 'off', settings={k: v for k, v in settings.items() if v is not None})
+    with (book / 'state.json').open('x', encoding='utf-8') as output:
+        json.dump(state, output, ensure_ascii=False, indent=2)
+        output.write('\n')
+    return workspace
 
 
 def append_run_event(root, batch, outcome, state):
@@ -364,16 +396,27 @@ def build(root, entries, texts, chapter=None, all_entries=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor'])
+    parser.add_argument('command', choices=['status', 'lint', 'build', 'sources', 'quality', 'run', 'estimate', 'doctor', 'init'])
     parser.add_argument('--book', type=Path, default=Path('ssot-book'), help='Path to the book directory.')
     parser.add_argument('--allow-model-calls', action='store_true', help='Required for run; uses your Claude quota.')
     parser.add_argument('--max-batches', type=int, default=1, help='Maximum model-driven batches per run (not a token cap).')
     parser.add_argument('--timeout', type=int, default=600, help='Maximum seconds per headless batch.')
     parser.add_argument('--chapters', action='store_true', help='With build, also write one Markdown file per chapter.')
     parser.add_argument('--acknowledge-review', action='store_true', help='Resume after personally reviewing a failed headless batch.')
+    parser.add_argument('--subject', help='With init, the user-supplied subject or exam.')
+    parser.add_argument('--slug', help='With init, set the workspace folder name.')
+    parser.add_argument('--region', help='With init, preferred regional scope.')
+    parser.add_argument('--exam-version', help='With init, request a particular exam version.')
+    parser.add_argument('--language', help='With init, request a writing language.')
+    parser.add_argument('--depth', choices=['quick', 'standard', 'deep'], help='With init, preferred depth.')
+    parser.add_argument('--figures', choices=['on', 'off'], help='With init, set whether figures are planned.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
+        if args.command == 'init':
+            print(init_book(Path.cwd().resolve(), args.subject, args.slug, region=args.region,
+                            exam_version=args.exam_version, language=args.language, depth=args.depth, figures=args.figures))
+            return 0
         if args.command == 'doctor':
             print(json.dumps(doctor(), indent=2))
             return 0

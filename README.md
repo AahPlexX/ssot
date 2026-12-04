@@ -64,6 +64,10 @@ The agent never asks a question. Choices it makes on its own are appended to `ss
 
 Place relevant PDFs, Markdown, or text in `ssot-book/sources/` before starting a run. The workflow reads relevant supplied sources before researching a stage and prefers them when they are authoritative and applicable. Use `python3 ssot.py sources` to inventory these files locally; this does not upload them or invoke Claude. The workflow is not offline merely because local sources exist.
 
+### Keep multiple books in one parent folder
+
+Run the local `ssot.py init` command with `--subject` and your own quoted input. You may also supply `--slug`, `--region`, `--exam-version`, `--language`, `--depth`, and `--figures`; see `python3 ssot.py --help`. It creates a separate `ssot-book/<slug>/` workspace, prints its path, and does not start Claude. Slug collisions get a numeric suffix. Open Claude Code in that workspace and use `/ssot-forge:continue` to start the saved charter. Each workspace has its own inner `ssot-book/` so the existing plugin layout still works. Git Bash users can run the root CLI by its absolute checkout path from any workspace.
+
 ### Opt in to headless continuation
 
 Start the book interactively first. Then, from the trusted workspace that contains `ssot-book/`, run `python3 /path/to/ssot/ssot.py run --allow-model-calls --max-batches 5` using the path to your checkout. This invokes Claude in the foreground, uses model quota, and does not bypass permissions. It stops on a reported failure, permission denial, timeout, repeated checkpoint, completion, or the requested batch limit. Do not run it concurrently with an interactive run on the same book.

@@ -185,3 +185,18 @@ class Headless(unittest.TestCase):
                 ssot.run_headless(self.workspace, 3, 10)
             mock.assert_not_called()
         self.assertEqual(ssot.last_run_event(root)['outcome'], 'started')
+
+
+class Init(unittest.TestCase):
+    def test_allocates_isolated_compatible_workspaces(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp).resolve()
+            first = ssot.init_book(parent, 'fixture input', 'book-one', language='en', figures='off')
+            second = ssot.init_book(parent, 'fixture input', 'book-one')
+            self.assertEqual(first.relative_to(parent).as_posix(), 'ssot-book/book-one')
+            self.assertNotEqual(first, second)
+            state = json.loads((first / 'ssot-book/state.json').read_text())
+            self.assertEqual((state['settings'], state['figures'], state['stage']), ({'language': 'en'}, False, 'charter'))
+            self.assertTrue((second / 'ssot-book/sources').is_dir())
+            with self.assertRaises(ValueError):
+                ssot.init_book(parent, 'fixture input', '../outside')
