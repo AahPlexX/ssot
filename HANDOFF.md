@@ -5,6 +5,7 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 ## Baseline
 
 - Baseline `5d770df`: plugin 0.2.2 has an in-session Claude Code continuation hook, not a headless runner. It activates by default on the namespaced start command, guards against repeated or unchanged saved state, and has a 100-continuation limit.
+- Checkpoint `09e9678` contains the supplied-source controls and checker instructions. The subsequent 0.2.4 version bump makes all committed plugin-side changes up to this checkpoint available via a regular update. Root `ssot.py` requires a Git checkout; Claude's marketplace installs only `forge/`.
 - `forge/` is the installed plugin. `make-ssot-forge.sh` regenerates its authored files and the root marketplace. Keep those paired; rebuild into a temporary directory with `AUTHOR_NAME=AahPlexX NO_FIGURES=1` and compare all authored outputs. Keep vendored files and their modes untouched.
 - Publish small, independently verified commits to `main` without PRs. Include changes to this handoff in the same commit as each milestone. Uncommitted work is not durable; if a milestone is interrupted, restart from the latest committed state noted here.
 
@@ -33,6 +34,6 @@ The exact requested backlog is in `todo.md`. It is a historical quotation: track
 | 28, 35 | Instructions added; live validation pending | Ledger requires ranked sourcing and a primary source for high-stakes claims; the contradiction pass checks duplicate teaching against earlier commitments. No live evaluations run. |
 | 26, 31, 32, 34, 36 | Not started | Add explicit provider and refresh controls and teaching audit extensions. |
 
-Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
+Local checks: `python3 -B -m unittest discover -s tests -v` exercises the root CLI on topic-neutral fixtures and compares the rebuilt plugin and root marketplace against the committed files. It does not call a model. Root CLI changes do not need to be mirrored into the plugin generator unless a plugin integration is added.
 
 Next: add per-unit transaction/recovery semantics and opt-in checkpoint commits (7, 10, 11). Then implement and test converter isolation before adding local exports (17–21); treat Markdown/media as untrusted, avoid external resource fetching and reject paths outside the book. Finish the remaining workflow, audit and teaching items in the table. Preserve existing workspace compatibility. Use a caller-supplied subject and explicit consent for live model tests; never substitute estimates for missing data.
