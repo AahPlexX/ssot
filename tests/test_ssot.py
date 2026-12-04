@@ -186,6 +186,19 @@ class Headless(unittest.TestCase):
             mock.assert_not_called()
         self.assertEqual(ssot.last_run_event(root)['outcome'], 'started')
 
+    def test_supplied_sources_only_limits_headless_tools(self):
+        self.state.write_text(json.dumps(dict(stage='draft', cursor=0, queue=[1], settings={'offline': True})), encoding='utf-8')
+
+        def runner(command, **_):
+            self.assertIn('--restricted', command)
+            self.assertIn('--strict-mcp-config', command)
+            self.assertEqual(command[command.index('--tools') + 1], 'Read,Glob,Grep,Write,Edit')
+            self.save('done', 0)
+            return self.report()
+
+        with patch.object(ssot.subprocess, 'run', side_effect=runner):
+            self.assertEqual(ssot.run_headless(self.workspace, 1, 10), 0)
+
 
 class Init(unittest.TestCase):
     def test_allocates_isolated_compatible_workspaces(self):

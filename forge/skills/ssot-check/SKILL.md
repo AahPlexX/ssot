@@ -31,6 +31,9 @@ on it.
 Reads: the section, `index.md` Commitments, `examples.md`.
 Fail on any statement that conflicts with an earlier commitment, and any
 example fact that differs from `examples.md`.
+Also fail if the section teaches the same idea already recorded in an earlier
+commitment, even when rephrased. Do not fail a brief reuse of the idea in a
+genuinely new application. Cite the earlier section number in the check.
 
 ## 4. Genre and depth
 Reads: the section, its brief, the Book rules in `charter.md`.
@@ -42,7 +45,10 @@ alone plus earlier ones, could the reader do what the brief says under
 "reader can afterwards"? If the section only defines or describes, fail it.
 
 ## 5. Style edit
-Reads: the section only. This pass edits directly. Remove or rewrite:
+Reads: the section and optional `ssot-book/style-bans.txt` (one literal phrase
+per line; ignore blanks and lines starting with `#`). This pass edits directly.
+Remove custom phrases when doing so preserves facts and required terms; record
+any unavoidable exception. Also remove or rewrite:
 - lists of three used for rhythm where the content has two items or four
 - "not X but Y", "no X, no Y", and similar denial-then-claim sentences
 - openers that announce ("It is important to note", "Let's look at")

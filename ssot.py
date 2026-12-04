@@ -278,6 +278,10 @@ def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False):
     env = dict(os.environ, SSOT_AUTO_CONTINUE='0')
     command = [cli, '--print', '--output-format', 'json', '--permission-prompts', 'none',
                '--', '/ssot-forge:continue']
+    if before.get('settings', {}).get('offline') is True:
+        # Restrict built-in tools to local file operations. Do not inherit MCP
+        # servers or local settings. This is not an operating-system sandbox.
+        command[1:1] = ['--restricted', '--strict-mcp-config', '--tools', 'Read,Glob,Grep,Write,Edit']
     for batch in range(1, max_batches + 1):
         print(f'Headless batch {batch}/{max_batches} (stage: {before["stage"]})', flush=True)
         append_run_event(root, batch, 'started', before)
@@ -410,12 +414,14 @@ def main():
     parser.add_argument('--language', help='With init, request a writing language.')
     parser.add_argument('--depth', choices=['quick', 'standard', 'deep'], help='With init, preferred depth.')
     parser.add_argument('--figures', choices=['on', 'off'], help='With init, set whether figures are planned.')
+    parser.add_argument('--offline', action='store_true', help='With init, use supplied book sources only; Claude itself still needs access.')
     args = parser.parse_args()
     root = args.book.resolve()
     try:
         if args.command == 'init':
             print(init_book(Path.cwd().resolve(), args.subject, args.slug, region=args.region,
-                            exam_version=args.exam_version, language=args.language, depth=args.depth, figures=args.figures))
+                            exam_version=args.exam_version, language=args.language, depth=args.depth, figures=args.figures,
+                            offline=True if args.offline else None))
             return 0
         if args.command == 'doctor':
             print(json.dumps(doctor(), indent=2))

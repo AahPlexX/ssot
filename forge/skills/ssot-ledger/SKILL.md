@@ -15,7 +15,11 @@ Writes: `ledger/D-xx.md`, appends to `open_issues.md`.
    typical values, common errors, and the reasons behind each.
 2. Prefer primary sources: the standard, the regulation, the vendor or
    issuing body, the original text. Use secondary sources to find practice
-   detail and to cross-check.
+   detail and to cross-check. Rank them in this order: official or primary
+   evidence, independent expert secondary evidence, then other material for
+   leads only. For claims where an error could cause harm or loss, require at
+   least one authoritative primary source in addition to the independent
+   corroboration below. Otherwise mark the claim `unverified`.
 3. Record one claim per line. Write the claim in full so it can be used
    without opening the source.
 4. Mark a claim `volatile` if it depends on a law, version, price, limit, or

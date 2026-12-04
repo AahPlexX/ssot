@@ -64,6 +64,8 @@ The agent never asks a question. Choices it makes on its own are appended to `ss
 
 Place relevant PDFs, Markdown, or text in `ssot-book/sources/` before starting a run. The workflow reads relevant supplied sources before researching a stage and prefers them when they are authoritative and applicable. Use `python3 ssot.py sources` to inventory these files locally; this does not upload them or invoke Claude. The workflow is not offline merely because local sources exist.
 
+Use `init --offline` to request supplied-source-only research. The headless runner restricts Claude's tools to local files and disables inherited MCP configuration in this mode; it still needs a Claude connection and is not a system-level network sandbox. Interactive use relies on the workflow instructions, not a tool restriction.
+
 ### Keep multiple books in one parent folder
 
 Run the local `ssot.py init` command with `--subject` and your own quoted input. You may also supply `--slug`, `--region`, `--exam-version`, `--language`, `--depth`, and `--figures`; see `python3 ssot.py --help`. It creates a separate `ssot-book/<slug>/` workspace, prints its path, and does not start Claude. Slug collisions get a numeric suffix. Open Claude Code in that workspace and use `/ssot-forge:continue` to start the saved charter. Each workspace has its own inner `ssot-book/` so the existing plugin layout still works. Git Bash users can run the root CLI by its absolute checkout path from any workspace.
