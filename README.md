@@ -76,6 +76,8 @@ Start the book interactively first. Then, from the trusted workspace that contai
 
 Headless batches record their start and outcome in `ssot-book/run-log.jsonl`. `status` shows the latest record. If a batch failed or was interrupted, review state and partial files before resuming with `--acknowledge-review`. This detects batch interruptions; it does not roll back individual writes.
 
+With plugin **0.2.8 or newer**, add `--adaptive-batches` to `run` alongside `--allow-model-calls`. Each run and stage starts at one unit. The runner uses the prior batch’s largest observed main-conversation request (including cache tokens and output) relative to its reported context window. Within a stage, it can add one unit after a full batch at 50% or less, or halve the request at 75% or more, up to six units and no more than the work remaining. Missing measurements fall back to one unit. The log records the requested units and observed percentage. This is a heuristic for separate calls, not a live context reading or a token or spending cap. It does not change the saved batch size or interactive continuation, and cannot be combined with recovery or section checkpoints.
+
 ### Protect individual units and keep local checkpoints
 
 Update the plugin to **0.2.7 or newer** and pull the latest checkout before using these flags. Run the CLI from the book workspace, as above.

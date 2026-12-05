@@ -271,13 +271,13 @@ def init_book(parent, subject, slug=None, **settings):
     return workspace
 
 
-def append_run_event(root, batch, outcome, state):
+def append_run_event(root, batch, outcome, state, **details):
     path = inside(root, 'run-log.jsonl')
     if path.exists() and not path.is_file():
         raise ValueError('run-log.jsonl is not a regular file.')
     record = dict(time=datetime.now(timezone.utc).isoformat(), batch=batch,
                   outcome=outcome, stage=state['stage'], cursor=state['cursor'],
-                  audit_round=state.get('audit_round'), retries=state.get('retries'))
+                  audit_round=state.get('audit_round'), retries=state.get('retries'), **details)
     with path.open('a', encoding='utf-8') as output:
         output.write(json.dumps(record) + '\n')
         output.flush()
@@ -348,8 +348,68 @@ def quality(root):
     ))
 
 
+def adaptive_result(stdout):
+    """Read peak main-thread request size; result token totals are cumulative."""
+    report = None
+    peaks = {}
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        if not isinstance(event, dict):
+            raise ValueError('Invalid Claude stream event.')
+        if event.get('type') == 'result':
+            report = event
+        if (event.get('type') != 'assistant' or 'parent_tool_use_id' not in event
+                or event['parent_tool_use_id'] is not None or event.get('agent_id')
+                or event.get('error') or event.get('aborted')):
+            continue
+        message = event.get('message')
+        if not isinstance(message, dict) or not isinstance(message.get('model'), str):
+            continue
+        usage = message.get('usage')
+        if not isinstance(usage, dict):
+            continue
+        tokens = [usage.get('input_tokens'), usage.get('output_tokens'),
+                  usage.get('cache_read_input_tokens'), usage.get('cache_creation_input_tokens')]
+        tokens[2:] = [0 if value is None else value for value in tokens[2:]]
+        if any(type(value) is not int or value < 0 for value in tokens):
+            continue
+        model = message['model']
+        peaks[model] = max(peaks.get(model, 0), sum(tokens))
+    models = report.get('modelUsage') if report else None
+    if not isinstance(models, dict) or not peaks:
+        return report, None
+    fractions = []
+    for model, peak in peaks.items():
+        entry = models.get(model)
+        window = entry.get('contextWindow') if isinstance(entry, dict) else None
+        if type(window) is not int or window <= 0 or not peak:
+            return report, None
+        fractions.append(min(100, (100 * peak + window - 1) // window))
+    return report, max(fractions)
+
+
+def adaptive_units(state, previous=None):
+    """Adjust within a stage and never ask for more than its outstanding units."""
+    if state['stage'] in {'charter', 'competencies'}:
+        return 1
+    remaining = max(1, len(state['queue']) - state['cursor'])
+    units = 1
+    if previous is not None:
+        asked, completed, peak_pct = previous
+        if peak_pct is not None:
+            if peak_pct >= 75:
+                units = max(1, asked // 2)
+            elif peak_pct <= 50 and completed >= asked:
+                units = asked + 1
+            else:
+                units = max(1, min(asked, completed))
+    return min(units, remaining, 6)
+
+
 def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False,
-                 recover_units=False, checkpoints=False):
+                 recover_units=False, checkpoints=False, adaptive=False):
     """Resume an existing standard-layout book with one foreground call per batch."""
     root = inside(workspace, 'ssot-book')
     active = {'charter', 'competencies', 'ledger', 'graph', 'plan', 'draft', 'audit'}
@@ -370,6 +430,8 @@ def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False,
     if checkpoints and not shutil.which('git'):
         raise ValueError('Install Git before enabling section checkpoints.')
     recover_units = recover_units or checkpoints
+    if adaptive and recover_units:
+        raise ValueError('Adaptive batching cannot be combined with one-unit recovery or checkpoints.')
     before = load()
     seen = {signature(before)}
     if before['stage'] == 'done':
@@ -381,35 +443,53 @@ def run_headless(workspace, max_batches, timeout, cli='claude', reviewed=False,
             raise ValueError('Review the saved state and partial files before using --acknowledge-review to resume.')
         append_run_event(root, 0, 'review acknowledged', before)
     env = dict(os.environ, SSOT_AUTO_CONTINUE='0')
-    command = [cli, '--print', '--output-format', 'json', '--permission-prompts', 'none',
+    command = [cli, '--print', '--output-format', 'stream-json' if adaptive else 'json', '--permission-prompts', 'none',
                '--', '/ssot-forge:continue']
+    if adaptive:
+        command[1:1] = ['--verbose']
     if before.get('settings', {}).get('offline') is True:
         # Restrict built-in tools to local file operations. Do not inherit MCP
         # servers or local settings. This is not an operating-system sandbox.
         command[1:1] = ['--restricted', '--strict-mcp-config', '--tools', 'Read,Glob,Grep,Write,Edit']
+    previous_sample = None
     for batch in range(1, max_batches + 1):
-        print(f'Headless batch {batch}/{max_batches} (stage: {before["stage"]})', flush=True)
-        append_run_event(root, batch, 'started', before)
+        details = {}
+        call = command
+        if adaptive:
+            units = adaptive_units(before, previous_sample)
+            details['requested_units'] = units
+            call = command[:-1] + [f'{command[-1]} --batch-units {units}']
+        sizing = f', up to {units} unit(s)' if adaptive else ''
+        print(f'Headless batch {batch}/{max_batches} (stage: {before["stage"]}{sizing})', flush=True)
+        append_run_event(root, batch, 'started', before, **details)
         try:
             if recover_units:
                 token, section = ssot_recovery.begin(root, before)
-            result = subprocess.run(command, cwd=workspace, env=env, capture_output=True, text=True, timeout=timeout)
+            result = subprocess.run(call, cwd=workspace, env=env, capture_output=True, text=True, timeout=timeout)
             if result.returncode:
                 raise ValueError(f'Claude exited with code {result.returncode}: {result.stderr.strip()[-500:]}')
-            report = json.loads(result.stdout)
+            report, peak = adaptive_result(result.stdout) if adaptive else (json.loads(result.stdout), None)
             if not isinstance(report, dict) or report.get('type') != 'result' or report.get('subtype') != 'success' or report.get('is_error') or report.get('permission_denials'):
                 raise ValueError('Claude did not report success or a tool permission was denied. Inspect the saved book before resuming.')
             after = load()
             update = signature(after)
             if after['stage'] != 'done' and update in seen:
                 raise ValueError('Saved progress stalled or repeated; inspect state before resuming.')
+            if adaptive:
+                details['observed_peak_context_percent'] = peak
+                previous_sample = None
+                if after['stage'] == before['stage'] and after['queue'] == before['queue']:
+                    completed = after['cursor'] - before['cursor']
+                    if completed > units:
+                        raise ValueError('Saved progress exceeded the requested batch size; inspect state before resuming.')
+                    previous_sample = units, completed, peak
             if recover_units:
                 ssot_recovery.finish(root, before, after, token, section, checkpoints)
         except (OSError, ValueError, subprocess.TimeoutExpired, KeyboardInterrupt):
-            append_run_event(root, batch, 'review required', before)
+            append_run_event(root, batch, 'review required', before, **details)
             raise
         before = after
-        append_run_event(root, batch, 'done' if before['stage'] == 'done' else 'advanced', before)
+        append_run_event(root, batch, 'done' if before['stage'] == 'done' else 'advanced', before, **details)
         if before['stage'] == 'done':
             print('Book done. Run build to assemble the final Markdown.')
             return 0
@@ -591,6 +671,7 @@ def main():
     parser.add_argument('--acknowledge-review', action='store_true', help='Resume after personally reviewing a failed headless batch.')
     parser.add_argument('--recover-units', action='store_true', help='Protect each headless unit with a local recovery snapshot.')
     parser.add_argument('--section-checkpoints', action='store_true', help='Protect units and commit passed sections to private local Git history.')
+    parser.add_argument('--adaptive-batches', action='store_true', help='With run, size unprotected batches from prior context pressure (not a token cap).')
     parser.add_argument('--confirm-rollback', action='store_true', help='With recover, confirm replacement of unfinished generated files.')
     parser.add_argument('--subject', help='With init, the user-supplied subject or exam.')
     parser.add_argument('--slug', help='With init, set the workspace folder name.')
@@ -663,7 +744,8 @@ def main():
             if root != (Path.cwd() / 'ssot-book').absolute():
                 raise ValueError('Run from the trusted workspace containing the standard ssot-book directory.')
             return run_headless(Path.cwd().resolve(), args.max_batches, args.timeout, reviewed=args.acknowledge_review,
-                                recover_units=args.recover_units, checkpoints=args.section_checkpoints)
+                                recover_units=args.recover_units, checkpoints=args.section_checkpoints,
+                                adaptive=args.adaptive_batches)
         if args.command == 'status':
             is_pending = ssot_recovery.pending(root).exists()
             try:

@@ -24,7 +24,7 @@ w() { mkdir -p "$(dirname "$ROOT/$1")"; cat > "$ROOT/$1"; }
 w .claude-plugin/plugin.json <<SSOT_EOF
 {
   "name": "ssot-forge",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Builds a single-source-of-truth study book with figures from one subject or certification exam. Supports automatic and manual continuation.",
   "author": { "name": "$AUTHOR_NAME" }
 }
@@ -85,6 +85,14 @@ description: Advance the study book in ./ssot-book by the next units of work.
 ---
 Follow the ssot-orchestrator skill. Read ssot-book/state.json and do the next
 units of work. Do not ask the user any questions.
+
+Optional invocation arguments: `$ARGUMENTS`
+
+If the arguments are exactly `--batch-units` followed by an integer from 1
+through 6, use that integer as this invocation's temporary unit limit. Stop
+at a stage boundary; queue setup counts as one unit. Do not save the limit
+to `state.json`; a recovery transaction still takes precedence. Ignore any
+other arguments and use the normal limit.
 SSOT_EOF
 
 # ---------------------------------------------------------------- AGENTS.md
@@ -225,7 +233,10 @@ is in `ssot-book/`.
    point to `manifest.md` and `open_issues.md`.
 3. Otherwise read the stage skill for `stage` and do up to `units_per_turn`
    units from `queue` starting at `cursor`. Stages with an empty queue build
-   their queue first; that counts as one unit.
+   their queue first; that counts as one unit. If the invoked `continue`
+   command sets a temporary limit, use it instead of `units_per_turn` and
+   stop after saving the next stage, before doing any work for that stage.
+   Do not change the saved `units_per_turn` to the temporary value.
 
 If `state.json` has `unit_transaction`, a headless runner is protecting this
 unit. Do exactly one unit, including queue setup if needed. Keep the token

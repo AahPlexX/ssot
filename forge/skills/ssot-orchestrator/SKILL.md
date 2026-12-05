@@ -39,7 +39,10 @@ is in `ssot-book/`.
    point to `manifest.md` and `open_issues.md`.
 3. Otherwise read the stage skill for `stage` and do up to `units_per_turn`
    units from `queue` starting at `cursor`. Stages with an empty queue build
-   their queue first; that counts as one unit.
+   their queue first; that counts as one unit. If the invoked `continue`
+   command sets a temporary limit, use it instead of `units_per_turn` and
+   stop after saving the next stage, before doing any work for that stage.
+   Do not change the saved `units_per_turn` to the temporary value.
 
 If `state.json` has `unit_transaction`, a headless runner is protecting this
 unit. Do exactly one unit, including queue setup if needed. Keep the token
