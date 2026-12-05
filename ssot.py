@@ -508,6 +508,25 @@ def notation_aliases(root):
     return aliases
 
 
+def anchored(text, number):
+    """Attach the section id to its first heading so deep links land there."""
+    lines = text.splitlines()
+    fence = None
+    for index, line in enumerate(lines):
+        marker = re.match(r'^ {0,3}(`{3,}|~{3,})', line)
+        if marker:
+            token = marker[1]
+            if fence is None:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence):
+                fence = None
+            continue
+        if fence is None and re.match(r'^ {0,3}#{1,6}\s+\S', line):
+            lines[index] = re.sub(r'\s*\{#[^}]*\}\s*$', '', line).rstrip() + ' {#section-%s}' % number
+            return '\n'.join(lines)
+    return '<a id="section-%s"></a>\n\n%s' % (number, text)
+
+
 def build(root, entries, texts, chapter=None, all_entries=None):
     toc, sections = [], []
     for rel, text in zip(entries, texts):
@@ -546,7 +565,7 @@ def build(root, entries, texts, chapter=None, all_entries=None):
                 rewritten.append(line)
             else:
                 rewritten.append(line if fence else LINK.sub(rewrite, line))
-        sections.append(f'<a id="section-{number}"></a>\n\n' + ''.join(rewritten).strip())
+        sections.append(anchored(''.join(rewritten).strip(), number))
     dest = root / ('book.md' if chapter is None else f'chapter-{chapter:02d}.md')
     front, back = reading_aids(root, entries, texts) if chapter is None else ([], [])
     temp = None

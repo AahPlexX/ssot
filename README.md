@@ -100,7 +100,7 @@ python3 ssot.py build
 
 `quality` reports saved audit coverage and scenario results, unverified ledger claims, and figures logged as dropped. Older books may not have recorded all metrics. Missing measurements are not treated as zero.
 
-After `build`, run `python3 ssot.py export --format html` (or `epub` or `pdf`). Export uses Pandoc locally, converts SVG figures to embedded PNG with `rsvg-convert`, and supports a restricted subset of `$…$` and `$$…$$` math. PDF additionally needs XeLaTeX and DejaVu Serif. HTML is a standalone reading file; it does not yet have custom navigation, search, or dark mode. Export rejects remote images and is intended for book files you trust.
+After `build`, run `python3 ssot.py export --format html` (or `epub` or `pdf`). Export uses Pandoc locally, converts SVG figures to embedded PNG with `rsvg-convert`, and supports a restricted subset of `$…$` and `$$…$$` math. PDF additionally needs XeLaTeX and DejaVu Serif. HTML is a standalone reading file with a built-in reader: a fixed contents rail (off-canvas drawer below 60rem) with client-side search, scroll-spy active section, reading-progress bar, remembered light/dark theme, print styles, and embedded figures. It needs no network access and no extra assets. Export rejects remote images and is intended for book files you trust.
 
 Run `python3 ssot.py figure-a11y` to check SVG title, description and accessibility references without a model. It checks structure, not whether the description communicates the diagram accurately.
 

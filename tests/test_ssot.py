@@ -74,7 +74,7 @@ class LocalTools(unittest.TestCase):
         self.assertIn(r'[\[A\]](#section-0001)', text)
         self.assertIn('[Earlier](#section-0001)', text)
         self.assertIn('![Figure](figures/f.svg)', text)
-        self.assertIn('<a id="section-0002"></a>', text)
+        self.assertIn('{#section-0002}', text)
 
     def test_build_uses_saved_reading_aids(self):
         self.put('charter.md', '## Scope\nIncluded scope.\n## Book rules\nInternal instructions.\n')
